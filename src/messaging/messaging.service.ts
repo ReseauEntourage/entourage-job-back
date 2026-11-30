@@ -68,7 +68,11 @@ import {
   MessageCursor,
 } from './messaging.utils';
 import { ConversationParticipant, MessageMedia } from './models';
-import { Conversation, ConversationType } from './models/conversation.model';
+import {
+  Conversation,
+  ConversationStage,
+  ConversationType,
+} from './models/conversation.model';
 import {
   Message,
   MessageType,
@@ -1002,14 +1006,21 @@ export class MessagingService {
    *
    * @param userId - The ID of the user to count conversations for
    * @param delayMonths - How far back to look, in months (ignored if not provided, meaning all conversations are considered)
-   * @param onlyAvailableMirrorParticipant - When true, only count conversations whose mirror role participant is available
+   * @param options.onlyAvailableMirrorParticipant - When true, only count conversations whose mirror role participant is available
+   * @param options.onlyLongTermSupport - When true, only count conversations whose stage is LONG_TERM_SUPPORT (used by the profile stats, not by the "Super Engagé" achievement)
    * @returns The count of mirror role conversations with mutual exchange for the user within the specified time window
    */
   async getMirrorRoleConversationCount(
     userId: string,
     userRole: UserRole,
     delayMonths?: number,
-    onlyAvailableMirrorParticipant?: boolean
+    {
+      onlyAvailableMirrorParticipant = false,
+      onlyLongTermSupport = false,
+    }: {
+      onlyAvailableMirrorParticipant?: boolean;
+      onlyLongTermSupport?: boolean;
+    } = {}
   ): Promise<number> {
     const mirrorRole = await this.usersService.getUserMirrorRole(userRole);
     const createdAtFilter =
@@ -1030,7 +1041,12 @@ export class MessagingService {
         {
           model: Conversation,
           as: 'conversation',
-          where: { type: ConversationType.DIRECT },
+          where: {
+            type: ConversationType.DIRECT,
+            ...(onlyLongTermSupport
+              ? { stage: ConversationStage.LONG_TERM_SUPPORT }
+              : {}),
+          },
           include: [
             {
               model: Message,
