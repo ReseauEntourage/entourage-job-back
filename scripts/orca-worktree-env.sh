@@ -17,35 +17,49 @@ fi
 
 KEY="${ORCA_PORT_KEY:-$(git rev-parse --abbrev-ref HEAD)}"
 
-# Cross-process lock (mkdir is atomic): lookup + allocation + append must not interleave
-# between two worktree setups running at the same time (e.g. front and back together).
+fail() {
+  echo "[orca-ports] $1" >&2
+  exit 1
+}
+
+[ -d "$(dirname "$REGISTRY")" ] && [ -w "$(dirname "$REGISTRY")" ] ||
+  fail "cannot write next to $REGISTRY"
+
+# Cross-process lock: mkdir is atomic, and the owner writes its PID inside the lock.
+# A lock is only taken over when its owner is provably dead (kill -0 fails): a slow but
+# live owner is waited for, never evicted. Cleanup only removes a lock we still own.
+release_lock() {
+  [ "$(cat "$LOCK/pid" 2>/dev/null)" = "$$" ] && rm -rf "$LOCK"
+}
+
 tries=0
 until mkdir "$LOCK" 2>/dev/null; do
-  tries=$((tries + 1))
-  if [ "$tries" -gt 100 ]; then
-    echo "[orca-ports] lock $LOCK held for 10s: assuming it is stale, taking it over" >&2
-    rmdir "$LOCK" 2>/dev/null
-    tries=0
+  owner=$(cat "$LOCK/pid" 2>/dev/null)
+  if [ -n "$owner" ] && ! kill -0 "$owner" 2>/dev/null; then
+    # Owner is dead: remove its lock, but only if nobody replaced it since we read it.
+    [ "$(cat "$LOCK/pid" 2>/dev/null)" = "$owner" ] && rm -rf "$LOCK"
+    continue
   fi
+  tries=$((tries + 1))
+  [ "$tries" -le 600 ] || fail "lock $LOCK still held by pid ${owner:-unknown} after 60s: remove it if that process is gone"
   sleep 0.1
 done
-trap 'rmdir "$LOCK" 2>/dev/null' EXIT INT TERM
+echo "$$" > "$LOCK/pid" || { rm -rf "$LOCK"; fail "cannot write $LOCK/pid"; }
+trap release_lock EXIT INT TERM
 
-touch "$REGISTRY"
-SLOT=$(awk -v k="$KEY" '$1 == k { print $2; exit }' "$REGISTRY")
+touch "$REGISTRY" || fail "cannot create $REGISTRY"
+SLOT=$(awk -v k="$KEY" '$1 == k { print $2; exit }' "$REGISTRY") || fail "cannot read $REGISTRY"
 if [ -z "$SLOT" ]; then
   SLOT=1
   while awk -v s="$SLOT" '$2 == s { found = 1 } END { exit !found }' "$REGISTRY"; do
     SLOT=$((SLOT + 1))
   done
-  if [ "$SLOT" -gt 99 ]; then
-    echo "[orca-ports] no free slot left in $REGISTRY: remove stale lines" >&2
-    exit 1
-  fi
-  echo "$KEY $SLOT" >> "$REGISTRY"
+  [ "$SLOT" -le 99 ] || fail "no free slot left in $REGISTRY: remove stale lines"
+  # A slot that is not persisted would be handed out again: a write failure must stop the setup.
+  echo "$KEY $SLOT" >> "$REGISTRY" || fail "cannot write to $REGISTRY"
 fi
 
-rmdir "$LOCK" 2>/dev/null
+release_lock
 trap - EXIT INT TERM
 
 # set_env KEY VALUE: create or replace KEY in ./.env

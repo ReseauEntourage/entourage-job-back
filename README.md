@@ -334,4 +334,4 @@ ISC — voir [LICENSE](LICENSE).
 - `COMPOSE_PROJECT_NAME` + `CONTAINER_PREFIX` : chaque worktree a sa propre stack Docker (conteneurs, réseau, volumes → **base de données dédiée**, y compris `db-test`) ;
 - ports hôte Postgres 6000+slot, Redis 6100+slot, db-test 6200+slot, Datadog 6300/6400+slot.
 
-Le checkout principal garde les ports par défaut. Dans un worktree, les conteneurs sont préfixés : `docker exec wt<slot>-api pnpm db:migrate` (ou `docker compose exec api …`). Les scripts `*:dev:local` (hors Docker) ciblent toujours `localhost:5432` : y adapter `DB_HOST_PORT` à la main si besoin.
+Le checkout principal garde les ports par défaut. Dans un worktree, les conteneurs sont préfixés : `docker exec wt<slot>-api pnpm db:migrate` (ou `docker compose exec api …`). Les scripts `api:dev:local` et `worker:dev:local` (hors Docker) ont `localhost:5432` (Postgres) et `localhost:6379` (Redis) écrits en dur dans `package.json` : `DB_HOST_PORT` et `REDIS_HOST_PORT` ne changent que les ports publiés par Docker, pas ces URL. Dans un worktree, lancer plutôt l'API via Docker, ou passer à la main `DATABASE_URL` / `REDIS_URL` avec les ports décalés.
