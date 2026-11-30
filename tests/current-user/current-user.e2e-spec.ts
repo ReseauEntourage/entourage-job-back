@@ -332,6 +332,7 @@ describe('CurrentUser', () => {
             .set('authorization', `Bearer ${coach.token}`);
         expect(response.status).toBe(200);
         expect(response.body.totalConversationWithMirrorRoleCount).toBe(1);
+        expect(response.body.availableMirrorRoleParticipantsCount).toBe(1);
       });
     });
 
