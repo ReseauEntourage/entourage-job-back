@@ -27,7 +27,7 @@ Report at most five Nits per review.
 
 - The `forwardRef` wrappers between `UserProfilesService` and
   `UserProfileRecommendationsService` are not removed
-- e2e tests and scripts never target the dev database (see `CLAUDE.md`)
+- e2e tests and scripts never target the dev database
 - Comments and JSDoc are written in English
 - Any change to a route or a response shape is called out as an API contract change, with a request
   for the matching front change (this review only sees the back)
