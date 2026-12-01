@@ -68,7 +68,11 @@ import {
   MessageCursor,
 } from './messaging.utils';
 import { ConversationParticipant, MessageMedia } from './models';
-import { Conversation, ConversationType } from './models/conversation.model';
+import {
+  Conversation,
+  ConversationStage,
+  ConversationType,
+} from './models/conversation.model';
 import {
   Message,
   MessageType,
@@ -1002,14 +1006,21 @@ export class MessagingService {
    *
    * @param userId - The ID of the user to count conversations for
    * @param delayMonths - How far back to look, in months (ignored if not provided, meaning all conversations are considered)
-   * @param onlyAvailableMirrorParticipant - When true, only count conversations whose mirror role participant is available
+   * @param options.onlyAvailableMirrorParticipant - When true, only count conversations whose mirror role participant is available
+   * @param options.onlyLongTermSupport - When true, only count conversations whose stage is LONG_TERM_SUPPORT (used by the profile stats, not by the "Super Engagé" achievement)
    * @returns The count of mirror role conversations with mutual exchange for the user within the specified time window
    */
   async getMirrorRoleConversationCount(
     userId: string,
     userRole: UserRole,
     delayMonths?: number,
-    onlyAvailableMirrorParticipant?: boolean
+    {
+      onlyAvailableMirrorParticipant = false,
+      onlyLongTermSupport = false,
+    }: {
+      onlyAvailableMirrorParticipant?: boolean;
+      onlyLongTermSupport?: boolean;
+    } = {}
   ): Promise<number> {
     const mirrorRole = await this.usersService.getUserMirrorRole(userRole);
     const createdAtFilter =
@@ -1030,7 +1041,12 @@ export class MessagingService {
         {
           model: Conversation,
           as: 'conversation',
-          where: { type: ConversationType.DIRECT },
+          where: {
+            type: ConversationType.DIRECT,
+            ...(onlyLongTermSupport
+              ? { stage: ConversationStage.LONG_TERM_SUPPORT }
+              : {}),
+          },
           include: [
             {
               model: Message,
@@ -1092,6 +1108,104 @@ export class MessagingService {
       count++;
     }
     return count;
+  }
+
+  /**
+   * Whether a coach has at least one direct conversation, without any admin,
+   * where both they and a candidate have each sent a message. Cheap `EXISTS`
+   * lookup (it never loads the messages), meant for the dashboard donation block.
+   */
+  async hasMutualDirectExchangeAsCoach(userId: string): Promise<boolean> {
+    const [row] = await this.conversationModel.sequelize.query<{
+      exists: boolean;
+    }>(
+      `
+        SELECT EXISTS (
+          SELECT 1
+          FROM "ConversationParticipants" me
+          JOIN "Conversations" c
+            ON c.id = me."conversationId" AND c.type = :directType
+          JOIN "ConversationParticipants" other
+            ON other."conversationId" = c.id AND other."userId" <> me."userId"
+          JOIN "Users" candidate
+            ON candidate.id = other."userId"
+            AND candidate.role = :candidateRole
+            AND candidate."deletedAt" IS NULL
+          WHERE me."userId" = :userId
+            AND NOT EXISTS (
+              SELECT 1
+              FROM "ConversationParticipants" p
+              JOIN "Users" u ON u.id = p."userId"
+              WHERE p."conversationId" = c.id AND u.role = :adminRole
+            )
+            AND EXISTS (
+              SELECT 1 FROM "Messages" m
+              WHERE m."conversationId" = c.id AND m."authorId" = me."userId"
+            )
+            AND EXISTS (
+              SELECT 1 FROM "Messages" m
+              WHERE m."conversationId" = c.id AND m."authorId" = other."userId"
+            )
+        ) AS "exists"
+      `,
+      {
+        type: QueryTypes.SELECT,
+        replacements: {
+          userId,
+          directType: ConversationType.DIRECT,
+          candidateRole: UserRoles.CANDIDATE,
+          adminRole: UserRoles.ADMIN,
+        },
+      }
+    );
+    return row?.exists === true;
+  }
+
+  /**
+   * Whether a candidate has received at least one message from a coach in a
+   * direct conversation without any admin, whoever wrote first. Cheap `EXISTS`
+   * lookup (it never loads the messages), meant for the dashboard donation block.
+   */
+  async hasCoachMessageAsCandidate(userId: string): Promise<boolean> {
+    const [row] = await this.conversationModel.sequelize.query<{
+      exists: boolean;
+    }>(
+      `
+        SELECT EXISTS (
+          SELECT 1
+          FROM "ConversationParticipants" me
+          JOIN "Conversations" c
+            ON c.id = me."conversationId" AND c.type = :directType
+          JOIN "ConversationParticipants" other
+            ON other."conversationId" = c.id AND other."userId" <> me."userId"
+          JOIN "Users" coach
+            ON coach.id = other."userId"
+            AND coach.role = :coachRole
+            AND coach."deletedAt" IS NULL
+          WHERE me."userId" = :userId
+            AND NOT EXISTS (
+              SELECT 1
+              FROM "ConversationParticipants" p
+              JOIN "Users" u ON u.id = p."userId"
+              WHERE p."conversationId" = c.id AND u.role = :adminRole
+            )
+            AND EXISTS (
+              SELECT 1 FROM "Messages" m
+              WHERE m."conversationId" = c.id AND m."authorId" = other."userId"
+            )
+        ) AS "exists"
+      `,
+      {
+        type: QueryTypes.SELECT,
+        replacements: {
+          userId,
+          directType: ConversationType.DIRECT,
+          coachRole: UserRoles.COACH,
+          adminRole: UserRoles.ADMIN,
+        },
+      }
+    );
+    return row?.exists === true;
   }
 
   /**

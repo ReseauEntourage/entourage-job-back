@@ -1830,7 +1830,7 @@ describe('MESSAGING', () => {
         loggedInCandidate.user.id,
         UserRoles.CANDIDATE,
         undefined,
-        true
+        { onlyAvailableMirrorParticipant: true }
       );
 
       expect(count).toBe(1);
@@ -1862,10 +1862,113 @@ describe('MESSAGING', () => {
         loggedInCandidate.user.id,
         UserRoles.CANDIDATE,
         undefined,
-        true
+        { onlyAvailableMirrorParticipant: true }
       );
 
       expect(count).toBe(0);
+    });
+  });
+
+  describe('getMirrorRoleConversationCount with onlyLongTermSupport', () => {
+    const createMutualConversation = async (
+      candidateId: string,
+      coachId: string,
+      stage: ConversationStage
+    ) => {
+      const conversation = await conversationFactory.create({
+        type: ConversationType.DIRECT,
+        stage,
+      });
+      await messagingHelper.associationParticipantsToConversation(
+        conversation.id,
+        [candidateId, coachId]
+      );
+      await messagingHelper.createMessage(conversation.id, candidateId);
+      await messagingHelper.createMessage(conversation.id, coachId);
+      return conversation;
+    };
+
+    it('should count a LONG_TERM_SUPPORT conversation', async () => {
+      await createMutualConversation(
+        loggedInCandidate.user.id,
+        loggedInCoach.user.id,
+        ConversationStage.LONG_TERM_SUPPORT
+      );
+
+      const count = await messagingService.getMirrorRoleConversationCount(
+        loggedInCandidate.user.id,
+        UserRoles.CANDIDATE,
+        undefined,
+        { onlyLongTermSupport: true }
+      );
+
+      expect(count).toBe(1);
+    });
+
+    it.each([
+      ConversationStage.CONTACT_ESTABLISHED,
+      ConversationStage.FIRST_CONTACT_INITIATED,
+    ])('should exclude a %s conversation', async (stage) => {
+      await createMutualConversation(
+        loggedInCandidate.user.id,
+        loggedInCoach.user.id,
+        stage
+      );
+
+      const count = await messagingService.getMirrorRoleConversationCount(
+        loggedInCandidate.user.id,
+        UserRoles.CANDIDATE,
+        undefined,
+        { onlyLongTermSupport: true }
+      );
+
+      expect(count).toBe(0);
+    });
+
+    it('should still count a mutual CONTACT_ESTABLISHED conversation without the option (achievement behavior)', async () => {
+      await createMutualConversation(
+        loggedInCandidate.user.id,
+        loggedInCoach.user.id,
+        ConversationStage.CONTACT_ESTABLISHED
+      );
+
+      const count = await messagingService.getMirrorRoleConversationCount(
+        loggedInCandidate.user.id,
+        UserRoles.CANDIDATE,
+        6
+      );
+
+      expect(count).toBe(1);
+    });
+
+    it('should combine with onlyAvailableMirrorParticipant', async () => {
+      const unavailableCoach = await usersHelper.createLoggedInUser(
+        { role: UserRoles.COACH },
+        { userProfile: { unavailableAt: new Date() } }
+      );
+      const availableCoach = await usersHelper.createLoggedInUser(
+        { role: UserRoles.COACH },
+        { userProfile: { unavailableAt: null } }
+      );
+      await createMutualConversation(
+        loggedInCandidate.user.id,
+        unavailableCoach.user.id,
+        ConversationStage.LONG_TERM_SUPPORT
+      );
+      await createMutualConversation(
+        loggedInCandidate.user.id,
+        availableCoach.user.id,
+        ConversationStage.LONG_TERM_SUPPORT
+      );
+
+      const count = await messagingService.getMirrorRoleConversationCount(
+        loggedInCandidate.user.id,
+        UserRoles.CANDIDATE,
+        undefined,
+        { onlyAvailableMirrorParticipant: true, onlyLongTermSupport: true }
+      );
+
+      expect(count).toBe(1);
     });
   });
 
