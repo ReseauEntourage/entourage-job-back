@@ -3,12 +3,18 @@ import { Test, TestingModule } from '@nestjs/testing';
 import request from 'supertest';
 import { CurrentUserController } from 'src/current-user/current-user.controller';
 import { MailsService } from 'src/mails/mails.service';
+import {
+  ConversationStage,
+  ConversationType,
+} from 'src/messaging/models/conversation.model';
 import { QueuesService } from 'src/queues/producers/queues.service';
 import { UserRoles } from 'src/users/users.types';
 import { APIResponse } from 'src/utils/types';
 import { CustomTestingModule } from 'tests/custom-testing.module';
 import { DatabaseHelper } from 'tests/database.helper';
 import { MailsServiceMock } from 'tests/mails/mails.service.mock';
+import { ConversationFactory } from 'tests/messaging/conversation.factory';
+import { MessagingHelper } from 'tests/messaging/messaging.helper';
 import { QueuesServiceMock } from 'tests/queues/queues.service.mock';
 import { UserFactory } from 'tests/users/user.factory';
 import { UsersHelper } from 'tests/users/users.helper';
@@ -21,6 +27,8 @@ describe('CurrentUser', () => {
   let databaseHelper: DatabaseHelper;
   let userFactory: UserFactory;
   let usersHelper: UsersHelper;
+  let conversationFactory: ConversationFactory;
+  let messagingHelper: MessagingHelper;
 
   const route = '/current';
 
@@ -44,6 +52,9 @@ describe('CurrentUser', () => {
     databaseHelper = moduleFixture.get<DatabaseHelper>(DatabaseHelper);
     usersHelper = moduleFixture.get<UsersHelper>(UsersHelper);
     userFactory = moduleFixture.get<UserFactory>(UserFactory);
+    conversationFactory =
+      moduleFixture.get<ConversationFactory>(ConversationFactory);
+    messagingHelper = moduleFixture.get<MessagingHelper>(MessagingHelper);
   });
 
   afterAll(async () => {
@@ -231,6 +242,98 @@ describe('CurrentUser', () => {
           totalConversationWithMirrorRoleCount: 0,
         })
       );
+    });
+
+    describe('long-term support stats', () => {
+      const createMutualConversation = async (
+        candidateId: string,
+        coachId: string,
+        stage: ConversationStage
+      ) => {
+        const conversation = await conversationFactory.create({
+          type: ConversationType.DIRECT,
+          stage,
+        });
+        await messagingHelper.associationParticipantsToConversation(
+          conversation.id,
+          [candidateId, coachId]
+        );
+        await messagingHelper.createMessage(conversation.id, candidateId);
+        await messagingHelper.createMessage(conversation.id, coachId);
+      };
+
+      it('Should count an available coach in LONG_TERM_SUPPORT for the candidate', async () => {
+        const candidate = await usersHelper.createLoggedInUser({
+          role: UserRoles.CANDIDATE,
+        });
+        const coach = await usersHelper.createLoggedInUser(
+          { role: UserRoles.COACH },
+          { userProfile: { unavailableAt: null } }
+        );
+        await createMutualConversation(
+          candidate.user.id,
+          coach.user.id,
+          ConversationStage.LONG_TERM_SUPPORT
+        );
+        const response: APIResponse<CurrentUserController['getStats']> =
+          await request(server)
+            .get(`${route}/stats`)
+            .set('authorization', `Bearer ${candidate.token}`);
+        expect(response.status).toBe(200);
+        expect(response.body.availableMirrorRoleParticipantsCount).toBe(1);
+        expect(response.body.totalConversationWithMirrorRoleCount).toBe(1);
+      });
+
+      it('Should not count a CONTACT_ESTABLISHED coach for the candidate', async () => {
+        const candidate = await usersHelper.createLoggedInUser({
+          role: UserRoles.CANDIDATE,
+        });
+        const coach = await usersHelper.createLoggedInUser(
+          { role: UserRoles.COACH },
+          { userProfile: { unavailableAt: null } }
+        );
+        await createMutualConversation(
+          candidate.user.id,
+          coach.user.id,
+          ConversationStage.CONTACT_ESTABLISHED
+        );
+        const response: APIResponse<CurrentUserController['getStats']> =
+          await request(server)
+            .get(`${route}/stats`)
+            .set('authorization', `Bearer ${candidate.token}`);
+        expect(response.status).toBe(200);
+        expect(response.body.availableMirrorRoleParticipantsCount).toBe(0);
+        expect(response.body.totalConversationWithMirrorRoleCount).toBe(0);
+      });
+
+      it('Should only count LONG_TERM_SUPPORT candidates for the coach', async () => {
+        const coach = await usersHelper.createLoggedInUser({
+          role: UserRoles.COACH,
+        });
+        const supportedCandidate = await usersHelper.createLoggedInUser({
+          role: UserRoles.CANDIDATE,
+        });
+        const otherCandidate = await usersHelper.createLoggedInUser({
+          role: UserRoles.CANDIDATE,
+        });
+        await createMutualConversation(
+          supportedCandidate.user.id,
+          coach.user.id,
+          ConversationStage.LONG_TERM_SUPPORT
+        );
+        await createMutualConversation(
+          otherCandidate.user.id,
+          coach.user.id,
+          ConversationStage.CONTACT_ESTABLISHED
+        );
+        const response: APIResponse<CurrentUserController['getStats']> =
+          await request(server)
+            .get(`${route}/stats`)
+            .set('authorization', `Bearer ${coach.token}`);
+        expect(response.status).toBe(200);
+        expect(response.body.totalConversationWithMirrorRoleCount).toBe(1);
+        expect(response.body.availableMirrorRoleParticipantsCount).toBe(1);
+      });
     });
 
     it('Should return 401, if invalid token', async () => {
