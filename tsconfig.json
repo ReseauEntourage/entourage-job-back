@@ -1,6 +1,6 @@
 {
   "compilerOptions": {
-    "module": "node16",
+    "module": "node20",
     "declaration": true,
     "removeComments": true,
     "emitDecoratorMetadata": true,

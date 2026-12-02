@@ -6,11 +6,18 @@
   "testRegex": ".e2e-spec.ts$",
   "transform": {
     "^.+\\.(t|j)s$": [
-      "ts-jest",
-      { "tsconfig": { "isolatedModules": false, "module": "commonjs" } }
+      "<rootDir>/tests/esm-compat-transformer.js",
+      {
+        "tsconfig": {
+          "isolatedModules": false,
+          "module": "commonjs"
+        }
+      }
     ]
   },
-  "transformIgnorePatterns": ["/node_modules/(?!.*(@slack|axios|@short\\.io|@faker-js))"],
+  "transformIgnorePatterns": [
+    "/node_modules/(?!.*(@slack|@nestjs|axios|@short\\.io|@faker-js))"
+  ],
   "moduleDirectories": ["node_modules"],
   "moduleNameMapper": {
     "^src/(.*)": "<rootDir>/src/$1",

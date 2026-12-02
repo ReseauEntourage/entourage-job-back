@@ -83,6 +83,7 @@ export class UserProfile extends Model {
   description: string;
 
   @ApiProperty()
+  @IsOptional()
   @AllowNull(true)
   @Column
   unavailableAt: Date;
