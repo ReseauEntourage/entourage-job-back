@@ -1,5 +1,23 @@
 # Changelog
 
+## [2.37.0](https://github.com/ReseauEntourage/entourage-job-back/compare/v2.36.0...v2.37.0) (2026-12-03)
+
+
+### Features
+
+* **users-stats:** count only long-term support conversations in profile stats ([b60f8bd](https://github.com/ReseauEntourage/entourage-job-back/commit/b60f8bd32420953b7e58d2ada255355050d8fc2c))
+* **users-stats:** count only long-term support conversations in profile stats ([3e8ae91](https://github.com/ReseauEntourage/entourage-job-back/commit/3e8ae9178192dcd00cc8a489ba38bf10585d0cad))
+
+
+### Bug Fixes
+
+* **deps:** update dependency @slack/bolt to v5 ([c9cd7a9](https://github.com/ReseauEntourage/entourage-job-back/commit/c9cd7a9c8f625f578a8915d7ef8ef916a91d4392))
+* **deps:** update nestjs to v12 ([47d0c92](https://github.com/ReseauEntourage/entourage-job-back/commit/47d0c92550549952c61c11f821195fa74781e90f))
+* **deps:** update nestjs to v12 ([5762bb1](https://github.com/ReseauEntourage/entourage-job-back/commit/5762bb12cf626cadb81731318ea7f663cc538a45))
+* **dev:** lock slot allocation, English comments, document local e2e URL ([4158cfc](https://github.com/ReseauEntourage/entourage-job-back/commit/4158cfc029290f442e04c88ca46ede4597007782))
+* **dev:** never evict a live lock owner, fail on registry write errors ([c4cfd40](https://github.com/ReseauEntourage/entourage-job-back/commit/c4cfd40f53096244d11f7e3098eaefe907423cea))
+* **user-profiles:** keep unavailableAt updatable after @nestjs/swagger 12 PartialType change ([be6837a](https://github.com/ReseauEntourage/entourage-job-back/commit/be6837af836b34908707f0a5327da185590b6d5f))
+
 ## [2.36.0](https://github.com/ReseauEntourage/entourage-job-back/compare/v2.35.4...v2.36.0) (2026-11-27)
 
 
