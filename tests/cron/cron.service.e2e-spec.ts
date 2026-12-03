@@ -1,6 +1,8 @@
-import { SCHEDULE_CRON_OPTIONS } from '@nestjs/schedule/dist/schedule.constants';
 import { CronService } from 'src/cron/cron.service';
 import { Jobs } from 'src/queues/queues.types';
+
+// Mirrors the metadata key used by @nestjs/schedule; v12 no longer exposes deep imports.
+const SCHEDULE_CRON_OPTIONS = 'SCHEDULE_CRON_OPTIONS';
 
 /**
  * CronService only enqueues one job per scheduled method: the actual work is done by

@@ -23,7 +23,9 @@ export class UsersStatsService {
   ) {
     return this.messagingService.getMirrorRoleConversationCount(
       userId,
-      userRole
+      userRole,
+      undefined,
+      { onlyLongTermSupport: true }
     );
   }
 
@@ -35,7 +37,7 @@ export class UsersStatsService {
       userId,
       userRole,
       undefined,
-      true
+      { onlyAvailableMirrorParticipant: true, onlyLongTermSupport: true }
     );
   }
 }
