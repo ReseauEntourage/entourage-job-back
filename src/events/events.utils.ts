@@ -63,6 +63,13 @@ export const eventTypeToSalesforceEventType: { [key in EventType]: string } = {
 };
 
 /**
+ * Format shown for the in-person Entourage Pro events, listing the cities
+ * where they take place. Update it when a new local branch opens.
+ */
+export const IN_PERSON_PRO_EVENTS_FORMAT =
+  'En présentiel à Paris, Rennes, Lille, Lyon et Bordeaux.';
+
+/**
  * Additional attributes for specific Event Types
  */
 export const additionalEventAttributesByEventType: {
@@ -84,7 +91,7 @@ export const additionalEventAttributesByEventType: {
 
   // Le café Entourage Pro
   [EventType.COFFEE_SESSION]: {
-    format: 'En présentiel à Paris, Rennes, Lille et Lyon.',
+    format: IN_PERSON_PRO_EVENTS_FORMAT,
     goal: 'Comprendre le fonctionnement d’Entourage Pro et permettre une première prise en main de la plateforme.',
     audience: 'Candidats et coachs qui le souhaitent des régions concernées',
     sequences: [
@@ -96,7 +103,7 @@ export const additionalEventAttributesByEventType: {
 
   // L’atelier réseau
   [EventType.NETWORKING]: {
-    format: 'En présentiel à Paris, Rennes, Lille et Lyon.',
+    format: IN_PERSON_PRO_EVENTS_FORMAT,
     goal: 'Comprendre ce qu’est le réseau, comment l’identifier, l’activer et le cultiver.',
     audience: 'Candidats et coachs des régions concernées.',
     sequences: [
@@ -110,7 +117,7 @@ export const additionalEventAttributesByEventType: {
 
   // La rencontre réseau
   [EventType.SPEED_MEETING]: {
-    format: 'En présentiel à Paris, Rennes, Lille et Lyon.',
+    format: IN_PERSON_PRO_EVENTS_FORMAT,
     goal: 'Permettre aux coachs et candidats de se rencontrer sous forme de “speed meeting” pour échanger autour de la recherche d’emploi et créer des premières opportunités.',
     audience: 'Candidats et coachs des régions concernées.',
     sequences: [
@@ -135,7 +142,7 @@ export const additionalEventAttributesByEventType: {
 
   // Le shooting photo
   [EventType.PHOTO_SHOOTING]: {
-    format: 'En présentiel à Paris, Rennes, Lille et Lyon.',
+    format: IN_PERSON_PRO_EVENTS_FORMAT,
     goal: 'Faire des photos de CV, rencontrer les équipes d’Entourage Pro et les autres candidats.',
     audience: 'Candidats des régions concernées.',
     sequences: [
@@ -149,7 +156,7 @@ export const additionalEventAttributesByEventType: {
 
   // Apéro coach
   [EventType.APERO_COACH]: {
-    format: 'En présentiel à Paris, Rennes, Lille et Lyon.',
+    format: IN_PERSON_PRO_EVENTS_FORMAT,
     goal: 'Se rencontrer entre coachs de sa région pour partager autour de la mission et créer une dynamique de communauté.',
     audience: 'Les coachs des régions concernées.',
     sequences: [
