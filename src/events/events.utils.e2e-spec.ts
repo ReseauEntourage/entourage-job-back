@@ -142,5 +142,28 @@ describe('convertSalesforceCampaignToEvent', () => {
       expect(event?.eventType).toBe(EventType.WELCOME_SESSION);
       expect(event?.format).toBe('Webinaire - En ligne');
     });
+
+    it('keeps the generic in-person format of the Entourage apéro', () => {
+      const event = convertSalesforceCampaignToEvent({
+        Id: 'a007',
+        Name: 'Apéro Entourage',
+        Type_evenement__c: SalesforceEventTypes.APERO_ENTOURAGE,
+      });
+
+      expect(event?.eventType).toBe(EventType.APERO_ENTOURAGE);
+      expect(event?.format).toBe('En présentiel');
+    });
+
+    it('keeps the mode-based format of the Entourage Pro workshop', () => {
+      const event = convertSalesforceCampaignToEvent({
+        Id: 'a008',
+        Name: 'Atelier Entourage Pro',
+        Type_evenement__c: SalesforceEventTypes.WORKSHOP,
+        En_ligne__c: 'Oui',
+      });
+
+      expect(event?.eventType).toBe(EventType.WORKSHOP);
+      expect(event?.format).toBe('En ligne');
+    });
   });
 });

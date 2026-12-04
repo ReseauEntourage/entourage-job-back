@@ -64,7 +64,9 @@ export const eventTypeToSalesforceEventType: { [key in EventType]: string } = {
 
 /**
  * Format shown for the in-person Entourage Pro events, listing the cities
- * where they take place. Update it when a new local branch opens.
+ * where they take place. Update it when a new local branch opens; other city
+ * lists exist elsewhere (e.g. the front CV list message) and are not derived
+ * from this constant.
  */
 export const IN_PERSON_PRO_EVENTS_FORMAT =
   'En présentiel à Paris, Rennes, Lille, Lyon et Bordeaux.';
