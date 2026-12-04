@@ -326,6 +326,19 @@ describe('Support campaign', () => {
       ).toEqual([quiet.user.id, busy.user.id]);
     });
 
+    it('treats an empty zone as the same zone', async () => {
+      const coach = await createCoach({ zone: null as unknown as ZoneName });
+      const noZone = await createCandidate({
+        zone: null as unknown as ZoneName,
+      });
+      await createCandidate({ zone: ZoneName.AURA });
+      const response = await getCampaign(coach);
+      expect(response.body.isOtherZones).toBe(false);
+      expect(
+        response.body.candidates.map(({ id }: { id: string }) => id)
+      ).toEqual([noZone.user.id]);
+    });
+
     it('offers at most 7 candidates', async () => {
       const coach = await createCoach();
       for (let i = 0; i < 9; i++) {

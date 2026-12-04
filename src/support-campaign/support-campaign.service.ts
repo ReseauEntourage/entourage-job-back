@@ -361,7 +361,8 @@ export class SupportCampaignService {
       filters.push('AND u.id IN (:ids)');
     }
     if (zone && 'sameAs' in zone) {
-      filters.push('AND u.zone = :zone');
+      // A user may have no zone: NULL is then "the same zone" as NULL
+      filters.push('AND u.zone IS NOT DISTINCT FROM :zone');
     } else if (zone && 'otherThan' in zone) {
       filters.push('AND u.zone IS DISTINCT FROM :zone');
     }
