@@ -309,7 +309,9 @@ export class MessagingService {
     recipientIds: string[],
     { skipAuthorCheck = false }: { skipAuthorCheck?: boolean } = {}
   ): Promise<void> {
-    const users = await this.usersService.findByIdsWithRelations([
+    // Only the role and the eLearning date are needed: loading the users with
+    // all their relations took seconds and slowed down every new conversation
+    const users = await this.usersService.findElearningStatusByIds([
       authorId,
       ...recipientIds,
     ]);
