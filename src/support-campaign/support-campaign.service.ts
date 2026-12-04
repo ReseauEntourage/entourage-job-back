@@ -44,7 +44,7 @@ interface RankedCandidate {
 
 /**
  * Year-end support campaign of the coaches (capability
- * `coach-christmas-support-campaign`): who is targeted, which candidates are
+ * `coach-christmas-support-campaign`): who has access, which candidates are
  * offered, and the single send of the support message.
  */
 @Injectable()

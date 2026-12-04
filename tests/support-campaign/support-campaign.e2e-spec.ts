@@ -234,7 +234,7 @@ describe('Support campaign', () => {
     });
   });
 
-  describe('GET /support-campaign - target', () => {
+  describe('GET /support-campaign - access', () => {
     it('refuses anonymous users and non coaches', async () => {
       expect((await request(server).get('/support-campaign')).status).toBe(401);
       expect((await getCampaign(await createCandidate())).status).toBe(403);
@@ -254,7 +254,7 @@ describe('Support campaign', () => {
       expect(response.body.status).toBe('inactive');
     });
 
-    it('targets a coach without campaign send, with the default message', async () => {
+    it('opens the campaign to a coach without campaign send, with the default message', async () => {
       const coach = await createCoach({ firstName: 'Camille' });
       const response = await getCampaign(coach);
       expect(response.status).toBe(200);
@@ -264,13 +264,13 @@ describe('Support campaign', () => {
       );
     });
 
-    it('targets a coach who wrote before the campaign', async () => {
+    it('opens the campaign to a coach who wrote before the campaign', async () => {
       const coach = await createCoach();
       await writeMessageBeforeCampaign(coach);
       expect((await getCampaign(coach)).body.status).toBe('available');
     });
 
-    it('targets a coach who writes elsewhere during the campaign', async () => {
+    it('opens the campaign to a coach who writes elsewhere during the campaign', async () => {
       const coach = await createCoach();
       const other = await createCandidate();
       const conversation = await conversationFactory.create({});
@@ -282,7 +282,7 @@ describe('Support campaign', () => {
       expect((await getCampaign(coach)).body.status).toBe('available');
     });
 
-    it('targets a coach registered long ago', async () => {
+    it('opens the campaign to a coach registered long ago', async () => {
       const coach = await createCoach();
       await userModel.sequelize?.query(
         'UPDATE "Users" SET "createdAt" = :date WHERE id = :id',
@@ -296,7 +296,7 @@ describe('Support campaign', () => {
       expect((await getCampaign(coach)).body.status).toBe('available');
     });
 
-    it('targets a coach without completed eLearning', async () => {
+    it('opens the campaign to a coach without completed eLearning', async () => {
       const coach = await createCoach({ elearningCompletedAt: null });
       expect((await getCampaign(coach)).body.status).toBe('available');
     });
