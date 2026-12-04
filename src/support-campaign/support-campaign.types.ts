@@ -3,8 +3,6 @@ import { PublicProfileDto } from 'src/user-profiles/dto/public-profile.dto';
 export const SupportCampaignStatuses = {
   /** Outside the campaign period, or no period configured */
   INACTIVE: 'inactive',
-  /** Active campaign, but this user is not one of its target coaches */
-  NOT_TARGETED: 'not_targeted',
   /** Targeted coach who has not sent yet */
   AVAILABLE: 'available',
   /** The coach already sent: the campaign is used up for them */

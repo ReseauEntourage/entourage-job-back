@@ -18,7 +18,7 @@ import {
 import { UserProfileRecommendationsService } from 'src/user-profile-recommendations/user-profile-recommendations-ai.service';
 import { UserProfile } from 'src/user-profiles/models';
 import { User } from 'src/users/models';
-import { OnboardingStatus, UserRoles } from 'src/users/users.types';
+import { UserRoles } from 'src/users/users.types';
 import { ZoneName } from 'src/utils/types/zones.types';
 import { CustomTestingModule } from 'tests/custom-testing.module';
 import { DatabaseHelper } from 'tests/database.helper';
@@ -254,7 +254,7 @@ describe('Support campaign', () => {
       expect(response.body.status).toBe('inactive');
     });
 
-    it('targets a recent onboarded coach without message, with the default message', async () => {
+    it('targets a coach without campaign send, with the default message', async () => {
       const coach = await createCoach({ firstName: 'Camille' });
       const response = await getCampaign(coach);
       expect(response.status).toBe(200);
@@ -264,13 +264,13 @@ describe('Support campaign', () => {
       );
     });
 
-    it('does not target a coach who wrote before the campaign', async () => {
+    it('targets a coach who wrote before the campaign', async () => {
       const coach = await createCoach();
       await writeMessageBeforeCampaign(coach);
-      expect((await getCampaign(coach)).body.status).toBe('not_targeted');
+      expect((await getCampaign(coach)).body.status).toBe('available');
     });
 
-    it('keeps targeting a coach who writes elsewhere during the campaign', async () => {
+    it('targets a coach who writes elsewhere during the campaign', async () => {
       const coach = await createCoach();
       const other = await createCandidate();
       const conversation = await conversationFactory.create({});
@@ -282,25 +282,18 @@ describe('Support campaign', () => {
       expect((await getCampaign(coach)).body.status).toBe('available');
     });
 
-    it('does not target a coach registered more than 3 months before the start', async () => {
+    it('targets a coach registered long ago', async () => {
       const coach = await createCoach();
       await userModel.sequelize?.query(
         'UPDATE "Users" SET "createdAt" = :date WHERE id = :id',
         {
           replacements: {
-            date: moment(campaignStart).subtract(4, 'months').toDate(),
+            date: moment(campaignStart).subtract(3, 'years').toDate(),
             id: coach.user.id,
           },
         }
       );
-      expect((await getCampaign(coach)).body.status).toBe('not_targeted');
-    });
-
-    it('does not target a coach whose onboarding is not completed', async () => {
-      const coach = await createCoach({
-        onboardingStatus: OnboardingStatus.IN_PROGRESS,
-      });
-      expect((await getCampaign(coach)).body.status).toBe('not_targeted');
+      expect((await getCampaign(coach)).body.status).toBe('available');
     });
 
     it('targets a coach without completed eLearning', async () => {
@@ -518,7 +511,7 @@ describe('Support campaign', () => {
       );
     });
 
-    it('refuses a non targeted coach, outside the period, and invalid bodies', async () => {
+    it('refuses a send outside the period, and invalid bodies', async () => {
       const coach = await createCoach();
       const candidate = await createCandidate();
 
@@ -534,10 +527,15 @@ describe('Support campaign', () => {
 
       setCampaignDates(undefined, undefined);
       expect((await send(coach, [candidate.user.id])).status).toBe(403);
+    });
 
-      setCampaignDates(campaignStart, campaignEnd);
+    it('lets a coach who already wrote before the campaign send', async () => {
+      const coach = await createCoach();
       await writeMessageBeforeCampaign(coach);
-      expect((await send(coach, [candidate.user.id])).status).toBe(403);
+      const candidate = await createCandidate();
+      const response = await send(coach, [candidate.user.id]);
+      expect(response.status).toBe(200);
+      expect(response.body.sent).toHaveLength(1);
     });
 
     it('lets the candidate reply and the coach answer', async () => {

@@ -1,13 +1,8 @@
-import moment from 'moment';
-
 /** Placeholder replaced by each candidate's first name, as typed by the coach. */
 export const SUPPORT_CAMPAIGN_FIRST_NAME_PLACEHOLDER = '{prénom}';
 
 /** Maximum number of candidates shown and reachable in one send. */
 export const SUPPORT_CAMPAIGN_MAX_CANDIDATES = 7;
-
-/** A coach is targeted when registered less than this many months before the start. */
-export const SUPPORT_CAMPAIGN_MAX_SENIORITY_MONTHS = 3;
 
 export interface SupportCampaignPeriod {
   endAt: Date;
@@ -42,14 +37,6 @@ export const isSupportCampaignActive = (
   now: Date = new Date(),
   period: SupportCampaignPeriod | null = getSupportCampaignPeriod()
 ): boolean => !!period && now >= period.startAt && now < period.endAt;
-
-/** Earliest registration date for a coach to be targeted. */
-export const getSupportCampaignMinRegistrationDate = (
-  period: SupportCampaignPeriod
-): Date =>
-  moment(period.startAt)
-    .subtract(SUPPORT_CAMPAIGN_MAX_SENIORITY_MONTHS, 'months')
-    .toDate();
 
 /**
  * Default support message (spec scenario « Contenu du message par défaut »).

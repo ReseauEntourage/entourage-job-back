@@ -6,10 +6,9 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { InjectModel } from '@nestjs/sequelize';
-import { Op, QueryTypes, Transaction } from 'sequelize';
+import { QueryTypes, Transaction } from 'sequelize';
 import { userAchievementInclude } from 'src/gamification/models/user-achievement/user-achievement.helper';
 import { MessagingService } from 'src/messaging/messaging.service';
-import { Message } from 'src/messaging/models/message.model';
 import { UserProfileRecommendationsService } from 'src/user-profile-recommendations/user-profile-recommendations-ai.service';
 import { generatePublicProfileDto } from 'src/user-profiles/dto/public-profile.dto';
 import { UserProfile } from 'src/user-profiles/models';
@@ -30,12 +29,10 @@ import {
 } from './support-campaign.types';
 import {
   buildSupportCampaignDefaultMessage,
-  getSupportCampaignMinRegistrationDate,
   getSupportCampaignPeriod,
   isSupportCampaignActive,
   personalizeSupportCampaignMessage,
   SUPPORT_CAMPAIGN_MAX_CANDIDATES,
-  SupportCampaignPeriod,
 } from './support-campaign.utils';
 
 interface RankedCandidate {
@@ -61,8 +58,6 @@ export class SupportCampaignService {
     private userModel: typeof User,
     @InjectModel(UserProfile)
     private userProfileModel: typeof UserProfile,
-    @InjectModel(Message)
-    private messageModel: typeof Message,
     private messagingService: MessagingService,
     private userProfileRecommendationsService: UserProfileRecommendationsService
   ) {}
@@ -85,14 +80,13 @@ export class SupportCampaignService {
     if (!coach) {
       throw new NotFoundException();
     }
+    if (coach.role !== UserRoles.COACH) {
+      throw new ForbiddenException();
+    }
 
     const recipients = await this.findRecipients(coachId);
     if (recipients.length > 0) {
       return { ...empty, status: SupportCampaignStatuses.SENT, recipients };
-    }
-
-    if (!(await this.isTargeted(coach, period))) {
-      return { ...empty, status: SupportCampaignStatuses.NOT_TARGETED };
     }
 
     const { candidates, isOtherZones } = await this.getCandidates(coach);
@@ -142,7 +136,7 @@ export class SupportCampaignService {
       const coach = await this.userModel.findByPk(coachId, {
         transaction: lockTransaction,
       });
-      if (!coach || !(await this.isTargeted(coach, period, lockTransaction))) {
+      if (!coach || coach.role !== UserRoles.COACH) {
         throw new ForbiddenException();
       }
 
@@ -210,30 +204,6 @@ export class SupportCampaignService {
       );
       return { sent, failed };
     });
-  }
-
-  /**
-   * A coach is targeted, during the campaign, when onboarded, registered less
-   * than 3 months before the start, and without any message written before
-   * the start. Writing elsewhere during the campaign does not untarget them.
-   */
-  private async isTargeted(
-    coach: User,
-    period: SupportCampaignPeriod,
-    transaction?: Transaction
-  ): Promise<boolean> {
-    if (
-      coach.role !== UserRoles.COACH ||
-      coach.onboardingStatus !== OnboardingStatus.COMPLETED ||
-      coach.createdAt < getSupportCampaignMinRegistrationDate(period)
-    ) {
-      return false;
-    }
-    const messagesBeforeStart = await this.messageModel.count({
-      where: { authorId: coach.id, createdAt: { [Op.lt]: period.startAt } },
-      transaction,
-    });
-    return messagesBeforeStart === 0;
   }
 
   private async findRecipients(
