@@ -32,6 +32,10 @@ import { LoggedInUser, UsersHelper } from 'tests/users/users.helper';
 // Year-end support campaign of the coaches (capability
 // `coach-christmas-support-campaign`, and the eLearning exception of
 // `elearning-contact-gate`).
+// Name of the Redis client provider: importing REDIS_CLIENT here would load
+// redis.module (which imports app.module) too early
+const REDIS_CLIENT = 'REDIS_CLIENT';
+
 describe('Support campaign', () => {
   let app: INestApplication;
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -560,6 +564,29 @@ describe('Support campaign', () => {
         expect(response.status).toBe(200);
         expect(response.body.sent).toHaveLength(2);
       });
+    });
+
+    it('answers 503 instead of hanging when Redis does not answer', async () => {
+      const coach = await createCoach();
+      const candidate = await createCandidate();
+      const redis = app.get(REDIS_CLIENT);
+      redis.set.mockImplementationOnce(() => new Promise(() => undefined));
+      const response = await send(coach, [candidate.user.id]);
+      expect(response.status).toBe(503);
+      expect(await sendModel.count({ where: { coachId: coach.user.id } })).toBe(
+        0
+      );
+    });
+
+    it('releases the lock after a send, without touching a lock it does not own', async () => {
+      const coach = await createCoach();
+      const candidate = await createCandidate();
+      const redis = app.get(REDIS_CLIENT);
+      await send(coach, [candidate.user.id]);
+      expect(await redis.get(`support-campaign:send:${coach.user.id}`)).toBe(
+        null
+      );
+      expect(redis.eval).toHaveBeenCalled();
     });
 
     it('refuses a send outside the period, and invalid bodies', async () => {

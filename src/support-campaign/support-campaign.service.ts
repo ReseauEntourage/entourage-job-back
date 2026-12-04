@@ -6,6 +6,7 @@ import {
   Injectable,
   Logger,
   NotFoundException,
+  ServiceUnavailableException,
 } from '@nestjs/common';
 import { InjectModel } from '@nestjs/sequelize';
 import Redis from 'ioredis';
@@ -41,6 +42,13 @@ import {
 
 /** Safety net if a send crashes without releasing its lock */
 const SEND_LOCK_TTL_MS = 2 * 60 * 1000;
+
+/** Redis is considered unavailable past this delay */
+const LOCK_ACQUIRE_TIMEOUT_MS = 3000;
+
+/** Deletes the lock only if it still holds our token (compare and delete) */
+const RELEASE_LOCK_SCRIPT =
+  "if redis.call('get', KEYS[1]) == ARGV[1] then return redis.call('del', KEYS[1]) else return 0 end";
 
 interface RankedCandidate {
   conversationsCount: number;
@@ -147,13 +155,7 @@ export class SupportCampaignService {
 
     const lockKey = `support-campaign:send:${coachId}`;
     const lockToken = randomUUID();
-    const locked = await this.redis.set(
-      lockKey,
-      lockToken,
-      'PX',
-      SEND_LOCK_TTL_MS,
-      'NX'
-    );
+    const locked = await this.acquireSendLock(lockKey, lockToken);
     if (locked !== 'OK') {
       // Another send of this coach is running
       throw new ConflictException();
@@ -232,10 +234,39 @@ export class SupportCampaignService {
       );
       return { sent, failed };
     } finally {
-      // Release only our own lock (it may have expired and been retaken)
-      if ((await this.redis.get(lockKey)) === lockToken) {
-        await this.redis.del(lockKey);
-      }
+      // Release only our own lock (it may have expired and been retaken),
+      // in one atomic step
+      await this.redis
+        .eval(RELEASE_LOCK_SCRIPT, 1, lockKey, lockToken)
+        .catch((err) =>
+          this.logger.warn(`support_campaign_lock_release_failed`, err)
+        );
+    }
+  }
+
+  /**
+   * Takes the send lock of a coach. The Redis client waits for a reconnection
+   * when Redis is down: give up after a short delay rather than keep the
+   * request hanging.
+   */
+  private async acquireSendLock(
+    lockKey: string,
+    lockToken: string
+  ): Promise<string | null> {
+    let timer: NodeJS.Timeout | undefined;
+    const timeout = new Promise<never>((_, reject) => {
+      timer = setTimeout(
+        () => reject(new ServiceUnavailableException()),
+        LOCK_ACQUIRE_TIMEOUT_MS
+      );
+    });
+    try {
+      return await Promise.race([
+        this.redis.set(lockKey, lockToken, 'PX', SEND_LOCK_TTL_MS, 'NX'),
+        timeout,
+      ]);
+    } finally {
+      clearTimeout(timer);
     }
   }
 
