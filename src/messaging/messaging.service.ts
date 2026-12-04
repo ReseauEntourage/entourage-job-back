@@ -79,6 +79,22 @@ import {
   ServiceMessageKind,
 } from './models/message.model';
 
+/**
+ * Options of `createMessageWithConversation` reserved to internal callers;
+ * never filled from a request body.
+ */
+export interface CreateMessageInternalOptions {
+  /** Runs inside the message transaction, right after the message is created. */
+  afterMessageCreated?: (
+    message: Message,
+    transaction: Transaction
+  ) => Promise<void>;
+  /** Lets an author without completed eLearning start the conversation (recipients are still checked). */
+  skipAuthorElearningCheck?: boolean;
+  /** Does not count this new conversation against the daily limit. */
+  skipDailyConversationLimit?: boolean;
+}
+
 @Injectable()
 export class MessagingService {
   private readonly logger = new Logger(MessagingService.name);
@@ -110,10 +126,16 @@ export class MessagingService {
   private readonly DEFAULT_MESSAGES_PAGE_SIZE = 30;
   private readonly MAX_MESSAGES_PAGE_SIZE = 200;
 
+  /**
+   * @param internalOptions - never exposed over HTTP: only internal journeys
+   * (e.g. the year-end support campaign) may relax the guards of a new
+   * conversation. `afterMessageCreated` runs inside the same transaction.
+   */
   async createMessageWithConversation(
     createMessageDto: CreateMessageDto,
     userId: string,
-    files?: Express.Multer.File[]
+    files?: Express.Multer.File[],
+    internalOptions: CreateMessageInternalOptions = {}
   ) {
     if ((!files || files.length <= 0) && createMessageDto.content.length <= 0) {
       throw new ErrorMessagingInvalidMessage(
@@ -127,7 +149,11 @@ export class MessagingService {
     }
 
     // Check if user can participate
-    const canParticipate = await this.canParticipate(userId, createMessageDto);
+    const canParticipate = await this.canParticipate(
+      userId,
+      createMessageDto,
+      internalOptions
+    );
     if (!canParticipate) {
       throw new ErrorMessagingCantParticipate();
     }
@@ -169,12 +195,16 @@ export class MessagingService {
               participantIds: createMessageDto.participantIds,
               messageContent: createMessageDto.content,
             },
-            { transaction }
+            {
+              transaction,
+              skipDailyConversationLimit:
+                internalOptions.skipDailyConversationLimit,
+            }
           );
           conversationId = conversation.id;
         }
       }
-      return this.createMessage(
+      const message = await this.createMessage(
         {
           ...createMessageDto,
           conversationId: conversationId,
@@ -183,6 +213,10 @@ export class MessagingService {
         },
         { transaction }
       );
+      if (internalOptions.afterMessageCreated) {
+        await internalOptions.afterMessageCreated(message, transaction);
+      }
+      return message;
     });
   }
 
@@ -235,14 +269,16 @@ export class MessagingService {
    */
   private async canParticipate(
     userId: string,
-    createMessageDto: CreateMessageDto
+    createMessageDto: CreateMessageDto,
+    internalOptions: CreateMessageInternalOptions = {}
   ) {
     // New conversation: verify both the author and every recipient have
     // completed their eLearning before allowing the conversation to start.
     if (!createMessageDto.conversationId && createMessageDto.participantIds) {
       await this.assertElearningCompletedForNewConversation(
         userId,
-        createMessageDto.participantIds
+        createMessageDto.participantIds,
+        { skipAuthorCheck: internalOptions.skipAuthorElearningCheck }
       );
       return true;
     }
@@ -270,7 +306,8 @@ export class MessagingService {
    */
   private async assertElearningCompletedForNewConversation(
     authorId: string,
-    recipientIds: string[]
+    recipientIds: string[],
+    { skipAuthorCheck = false }: { skipAuthorCheck?: boolean } = {}
   ): Promise<void> {
     const users = await this.usersService.findByIdsWithRelations([
       authorId,
@@ -279,7 +316,7 @@ export class MessagingService {
     const usersById = new Map(users.map((user) => [user.id, user]));
 
     const author = usersById.get(authorId);
-    if (!author || !author.elearningCompletedAt) {
+    if (!author || (!skipAuthorCheck && !author.elearningCompletedAt)) {
       throw new ErrorMessagingElearningNotCompleted();
     }
 
@@ -555,13 +592,18 @@ export class MessagingService {
       participantIds,
       messageContent,
     }: { authorId: string; messageContent?: string; participantIds: string[] },
-    options?: { transaction?: Transaction }
+    options?: {
+      transaction?: Transaction;
+      skipDailyConversationLimit?: boolean;
+    }
   ) {
-    await this.handleDailyConversationLimit(
-      authorId,
-      participantIds,
-      messageContent
-    );
+    if (!options?.skipDailyConversationLimit) {
+      await this.handleDailyConversationLimit(
+        authorId,
+        participantIds,
+        messageContent
+      );
+    }
 
     const uniqueParticipantIds = Array.from(
       new Set([...participantIds, authorId])
