@@ -38,6 +38,7 @@ import {
 interface RankedCandidate {
   conversationsCount: number;
   firstName: string;
+  hasPicture: boolean;
   id: string;
   zone: string | null;
 }
@@ -188,6 +189,7 @@ export class SupportCampaignService {
           sent.push({
             candidateId,
             firstName: candidate.firstName,
+            hasPicture: candidate.hasPicture,
             conversationId: message.conversationId,
           });
         } catch (err) {
@@ -211,12 +213,26 @@ export class SupportCampaignService {
   ): Promise<SupportCampaignRecipient[]> {
     const sends = await this.sendModel.findAll({
       where: { coachId },
-      include: [{ model: User, as: 'candidate', attributes: ['firstName'] }],
+      include: [
+        {
+          model: User,
+          as: 'candidate',
+          attributes: ['id', 'firstName'],
+          include: [
+            {
+              model: UserProfile,
+              as: 'userProfile',
+              attributes: ['hasPicture'],
+            },
+          ],
+        },
+      ],
       order: [['createdAt', 'ASC']],
     });
     return sends.map((send) => ({
       candidateId: send.candidateId,
       firstName: send.candidate?.firstName ?? '',
+      hasPicture: !!send.candidate?.userProfile?.hasPicture,
       conversationId: send.conversationId,
     }));
   }
@@ -343,6 +359,7 @@ export class SupportCampaignService {
         u.id,
         u.zone,
         u."firstName",
+        up."hasPicture",
         COUNT(cp.id)::int AS "conversationsCount"
       FROM "Users" u
       INNER JOIN "UserProfiles" up ON up."userId" = u.id
@@ -361,7 +378,7 @@ export class SupportCampaignService {
           WHERE cp_coach."userId" = :coachId
         )
         ${filters.join('\n        ')}
-      GROUP BY u.id
+      GROUP BY u.id, up."hasPicture"
       ORDER BY "conversationsCount" ASC, u."lastConnection" DESC
       ${limit ? 'LIMIT :limit' : ''}
       `,

@@ -16,6 +16,8 @@ export interface SupportCampaignRecipient {
   candidateId: string;
   conversationId: string;
   firstName: string;
+  /** To show the candidate's profile picture, as everywhere else */
+  hasPicture: boolean;
 }
 
 export interface SupportCampaignDto {
