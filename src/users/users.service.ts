@@ -161,6 +161,16 @@ export class UsersService {
     });
   }
 
+  /** Role and eLearning date of the given users, without any relation. */
+  async findElearningStatusByIds(
+    ids: string[]
+  ): Promise<Pick<User, 'id' | 'role' | 'elearningCompletedAt'>[]> {
+    return this.userModel.findAll({
+      where: { id: { [Op.in]: ids } },
+      attributes: ['id', 'role', 'elearningCompletedAt'],
+    });
+  }
+
   async findByIdsWithRelations(
     ids: string[],
     options: { paranoid?: boolean } = {}

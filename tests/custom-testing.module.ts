@@ -31,6 +31,7 @@ import { RedisModule } from 'src/redis/redis.module';
 import { ReportsAdminModule } from 'src/reports-admin/reports-admin.module';
 import { RevisionsModule } from 'src/revisions/revisions.module';
 import { SkillsModule } from 'src/skills/skills.module';
+import { SupportCampaignModule } from 'src/support-campaign/support-campaign.module';
 import { UserProfilesModule } from 'src/user-profiles/user-profiles.module';
 import { UserSocialSituationsModule } from 'src/user-social-situations/user-social-situations.module';
 import { UsersByIdModule } from 'src/users/users-by-id.module';
@@ -90,6 +91,7 @@ import { UsersTestingModule } from './users/users-testing.module';
     ContractsModule,
     LanguagesModule,
     SkillsModule,
+    SupportCampaignModule,
     ReviewsModule,
     ContactsModule,
     OrganizationsModule,
