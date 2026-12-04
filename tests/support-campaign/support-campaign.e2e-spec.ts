@@ -370,6 +370,34 @@ describe('Support campaign', () => {
     });
   });
 
+  describe('GET /support-campaign/status', () => {
+    const getStatus = async (user: LoggedInUser) =>
+      request(server)
+        .get('/support-campaign/status')
+        .set('authorization', `Bearer ${user.token}`);
+
+    it('gives the banner state without computing the candidates', async () => {
+      const coach = await createCoach();
+      await createCandidate();
+      const response = await getStatus(coach);
+      expect(response.status).toBe(200);
+      expect(response.body).toEqual({ status: 'available' });
+      expect(recommendationsMock.ensureFreshPool).not.toHaveBeenCalled();
+    });
+
+    it('is sent after the send, inactive outside the period, refused to others', async () => {
+      const coach = await createCoach();
+      const candidate = await createCandidate();
+      await send(coach, [candidate.user.id]);
+      expect((await getStatus(coach)).body).toEqual({ status: 'sent' });
+
+      setCampaignDates(undefined, undefined);
+      expect((await getStatus(coach)).body).toEqual({ status: 'inactive' });
+
+      expect((await getStatus(await createCandidate())).status).toBe(403);
+    });
+  });
+
   describe('POST /support-campaign/send', () => {
     it('creates one individual conversation per candidate, with their own first name', async () => {
       const coach = await createCoach();
@@ -509,6 +537,29 @@ describe('Support campaign', () => {
       expect(await sendModel.count({ where: { coachId: coach.user.id } })).toBe(
         1
       );
+    });
+
+    it('lets more coaches send at once than the database pool has connections', async () => {
+      // The default Sequelize pool holds 5 connections
+      const coaches = [];
+      for (let i = 0; i < 6; i++) {
+        coaches.push({
+          coach: await createCoach(),
+          candidates: [await createCandidate(), await createCandidate()],
+        });
+      }
+      const responses = await Promise.all(
+        coaches.map(({ coach, candidates }) =>
+          send(
+            coach,
+            candidates.map(({ user }) => user.id)
+          )
+        )
+      );
+      responses.forEach((response) => {
+        expect(response.status).toBe(200);
+        expect(response.body.sent).toHaveLength(2);
+      });
     });
 
     it('refuses a send outside the period, and invalid bodies', async () => {

@@ -22,7 +22,11 @@ jest.mock('ioredis', () => {
       .mockImplementation((key) =>
         Promise.resolve(this.keyValueStore[key] || null)
       );
-    set = jest.fn().mockImplementation((key, value) => {
+    // Honours the NX flag ("only if absent"), used for locks
+    set = jest.fn().mockImplementation((key, value, ...args) => {
+      if (args.includes('NX') && key in this.keyValueStore) {
+        return Promise.resolve(null);
+      }
       this.keyValueStore[key] = value;
       return Promise.resolve('OK');
     });

@@ -48,6 +48,16 @@ export class SupportCampaignController {
     return this.supportCampaignService.getCampaign(userId);
   }
 
+  /** Light state for the dashboard banner: no candidate selection */
+  @UserPermissions(Permissions.COACH)
+  @UseGuards(UserPermissionsGuard)
+  @Get('status')
+  async getStatus(
+    @UserPayload('id', new ParseUUIDPipe()) userId: string
+  ): Promise<Pick<SupportCampaignDto, 'status'>> {
+    return this.supportCampaignService.getStatus(userId);
+  }
+
   @UserPermissions(Permissions.COACH)
   @UseGuards(UserPermissionsGuard)
   @Post('send')

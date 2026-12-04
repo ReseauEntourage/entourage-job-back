@@ -56,10 +56,7 @@ module.exports = {
         name: 'coach_support_campaign_sends_coach_id_candidate_id_key',
         transaction,
       });
-      await queryInterface.addIndex('CoachSupportCampaignSends', ['coachId'], {
-        name: 'coach_support_campaign_sends_coach_id',
-        transaction,
-      });
+      // No separate index on coachId: the unique constraint starts with it
     });
   },
 

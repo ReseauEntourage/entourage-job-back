@@ -1,14 +1,18 @@
+import { randomUUID } from 'crypto';
 import {
   ConflictException,
+  Inject,
   ForbiddenException,
   Injectable,
   Logger,
   NotFoundException,
 } from '@nestjs/common';
 import { InjectModel } from '@nestjs/sequelize';
+import Redis from 'ioredis';
 import { QueryTypes, Transaction } from 'sequelize';
 import { userAchievementInclude } from 'src/gamification/models/user-achievement/user-achievement.helper';
 import { MessagingService } from 'src/messaging/messaging.service';
+import { REDIS_CLIENT } from 'src/redis/redis.module';
 import { UserProfileRecommendationsService } from 'src/user-profile-recommendations/user-profile-recommendations-ai.service';
 import { generatePublicProfileDto } from 'src/user-profiles/dto/public-profile.dto';
 import { UserProfile } from 'src/user-profiles/models';
@@ -35,6 +39,9 @@ import {
   SUPPORT_CAMPAIGN_MAX_CANDIDATES,
 } from './support-campaign.utils';
 
+/** Safety net if a send crashes without releasing its lock */
+const SEND_LOCK_TTL_MS = 2 * 60 * 1000;
+
 interface RankedCandidate {
   conversationsCount: number;
   firstName: string;
@@ -60,7 +67,8 @@ export class SupportCampaignService {
     @InjectModel(UserProfile)
     private userProfileModel: typeof UserProfile,
     private messagingService: MessagingService,
-    private userProfileRecommendationsService: UserProfileRecommendationsService
+    private userProfileRecommendationsService: UserProfileRecommendationsService,
+    @Inject(REDIS_CLIENT) private readonly redis: Redis
   ) {}
 
   async getCampaign(coachId: string): Promise<SupportCampaignDto> {
@@ -101,10 +109,32 @@ export class SupportCampaignService {
   }
 
   /**
+   * Light state of the campaign for the dashboard banner: no candidate
+   * selection, so it can be called on every dashboard view.
+   */
+  async getStatus(
+    coachId: string
+  ): Promise<Pick<SupportCampaignDto, 'status'>> {
+    const period = getSupportCampaignPeriod();
+    if (!period || !isSupportCampaignActive(new Date(), period)) {
+      return { status: SupportCampaignStatuses.INACTIVE };
+    }
+    const alreadySent = await this.sendModel.count({ where: { coachId } });
+    return {
+      status:
+        alreadySent > 0
+          ? SupportCampaignStatuses.SENT
+          : SupportCampaignStatuses.AVAILABLE,
+    };
+  }
+
+  /**
    * Sends the support message, one individual conversation per candidate.
-   * A per-coach advisory lock serialises concurrent calls; each candidate is
-   * sent in its own transaction, so a failure only skips that candidate. The
-   * campaign is used up as soon as one message went out.
+   * A per-coach Redis lock serialises concurrent calls without holding a
+   * database connection for the whole send: each candidate is sent in its own
+   * transaction, so a failure only skips that candidate, and many coaches can
+   * send at once without exhausting the connection pool. The campaign is used
+   * up as soon as one message went out.
    */
   async send(
     coachId: string,
@@ -115,39 +145,35 @@ export class SupportCampaignService {
       throw new ForbiddenException();
     }
 
-    const sequelize = this.sendModel.sequelize;
-    if (!sequelize) {
-      throw new Error('Sequelize connection unavailable');
+    const lockKey = `support-campaign:send:${coachId}`;
+    const lockToken = randomUUID();
+    const locked = await this.redis.set(
+      lockKey,
+      lockToken,
+      'PX',
+      SEND_LOCK_TTL_MS,
+      'NX'
+    );
+    if (locked !== 'OK') {
+      // Another send of this coach is running
+      throw new ConflictException();
     }
 
-    return sequelize.transaction(async (lockTransaction) => {
-      await sequelize.query('SELECT pg_advisory_xact_lock(hashtext(:key))', {
-        replacements: { key: `support-campaign:${coachId}` },
-        transaction: lockTransaction,
-      });
-
-      const alreadySent = await this.sendModel.count({
-        where: { coachId },
-        transaction: lockTransaction,
-      });
+    try {
+      const alreadySent = await this.sendModel.count({ where: { coachId } });
       if (alreadySent > 0) {
         throw new ConflictException();
       }
 
-      const coach = await this.userModel.findByPk(coachId, {
-        transaction: lockTransaction,
-      });
+      const coach = await this.userModel.findByPk(coachId);
       if (!coach || coach.role !== UserRoles.COACH) {
         throw new ForbiddenException();
       }
 
       const eligibleById = new Map(
-        (
-          await this.findEligibleCandidates(coach, {
-            ids: candidateIds,
-            transaction: lockTransaction,
-          })
-        ).map((candidate) => [candidate.id, candidate])
+        (await this.findEligibleCandidates(coach, { ids: candidateIds })).map(
+          (candidate) => [candidate.id, candidate]
+        )
       );
 
       const sent: SupportCampaignRecipient[] = [];
@@ -205,7 +231,12 @@ export class SupportCampaignService {
         `support_campaign_sent coach=${coachId} sent=${sent.length} failed=${failed.length}`
       );
       return { sent, failed };
-    });
+    } finally {
+      // Release only our own lock (it may have expired and been retaken)
+      if ((await this.redis.get(lockKey)) === lockToken) {
+        await this.redis.del(lockKey);
+      }
+    }
   }
 
   private async findRecipients(
