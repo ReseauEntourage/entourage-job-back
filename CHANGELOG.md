@@ -1,5 +1,17 @@
 # Changelog
 
+## [2.38.0](https://github.com/ReseauEntourage/entourage-job-back/compare/v2.37.0...v2.38.0) (2026-12-07)
+
+
+### Features
+
+* **events:** add Bordeaux to the in-person events format ([#703](https://github.com/ReseauEntourage/entourage-job-back/issues/703)) ([05971e9](https://github.com/ReseauEntourage/entourage-job-back/commit/05971e9077bec1e858efc640428f01822585462b))
+
+
+### Bug Fixes
+
+* **deps:** patch transitive vulnerabilities flagged by Dependabot ([#701](https://github.com/ReseauEntourage/entourage-job-back/issues/701)) ([3b68f74](https://github.com/ReseauEntourage/entourage-job-back/commit/3b68f7402baa85ccfcd90c0babc15408952b42bc))
+
 ## [2.37.0](https://github.com/ReseauEntourage/entourage-job-back/compare/v2.36.0...v2.37.0) (2026-12-03)
 
 
