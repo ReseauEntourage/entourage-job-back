@@ -729,15 +729,10 @@ export class UsersService {
    * duplicate revision entry: the hooks run before the statement.
    *
    * @param userId - The user whose onboarding is completed
-   * @param options.skipWelcomeMessage - Do not send the staff welcome message
-   * (accounts caught up by the backfill, which may be old)
    * @returns true when this call completed the onboarding, false when it was
    * already completed (or the user does not exist)
    */
-  async completeOnboarding(
-    userId: string,
-    options: { skipWelcomeMessage?: boolean } = {}
-  ): Promise<boolean> {
+  async completeOnboarding(userId: string): Promise<boolean> {
     const [affectedCount] = await this.userModel.update(
       { onboardingStatus: OnboardingStatus.COMPLETED },
       {
@@ -756,7 +751,6 @@ export class UsersService {
 
     await this.queuesService.addToWorkQueue(Jobs.ON_ONBOARDING_COMPLETED, {
       userId,
-      ...(options.skipWelcomeMessage ? { skipWelcomeMessage: true } : {}),
     });
     return true;
   }
