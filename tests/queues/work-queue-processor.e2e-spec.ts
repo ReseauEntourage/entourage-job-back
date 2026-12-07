@@ -720,7 +720,7 @@ describe('WorkQueueProcessor', () => {
       expect(workQueue.add).toHaveBeenCalledWith(
         Jobs.SEND_STAFF_MESSAGING_MESSAGE,
         { addresseeEmail: 'u1@example.org', message: 'Welcome!' },
-        { delay: 60 * 60 * 1000 }
+        { delay: 60 * 60 * 1000, jobId: 'staff-welcome-message-u1' }
       );
       expect(usersService.sendOnboardingCompletedMail).toHaveBeenCalledWith(
         user,
@@ -935,6 +935,30 @@ describe('WorkQueueProcessor', () => {
         await run(processor);
 
         expect(workQueue.add).toHaveBeenCalledTimes(1);
+      });
+
+      it('queues the same job ids again when the job is retried after the invitation could not be queued', async () => {
+        const { processor, usersService, workQueue } = setup({
+          ...user,
+          role: 'Candidat',
+        });
+        usersService.generatePostOnboardingWelcomeMessage.mockResolvedValue(
+          'Welcome!'
+        );
+        workQueue.add
+          .mockResolvedValueOnce(undefined)
+          .mockRejectedValueOnce(new Error('redis down'));
+
+        await expect(run(processor)).rejects.toThrow('redis down');
+        await run(processor);
+
+        const jobIds = workQueue.add.mock.calls.map(([, , opts]) => opts.jobId);
+        expect(jobIds).toEqual([
+          'staff-welcome-message-u1',
+          'welcome-session-invitation-u1',
+          'staff-welcome-message-u1',
+          'welcome-session-invitation-u1',
+        ]);
       });
 
       it('schedules nothing when the job fails before the end', async () => {

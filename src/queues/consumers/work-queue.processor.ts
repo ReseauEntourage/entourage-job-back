@@ -45,6 +45,9 @@ import { UserRoles } from 'src/users/users.types';
 // Delay between the end of the onboarding and the welcome session invitation mail
 const WELCOME_SESSION_INVITATION_DELAY_MS = 60 * 60 * 1000;
 
+const getStaffWelcomeMessageJobId = (userId: string) =>
+  `staff-welcome-message-${userId}`;
+
 // BullMQ refuses a custom job id holding a single ":"
 const getWelcomeSessionInvitationJobId = (userId: string) =>
   `welcome-session-invitation-${userId}`;
@@ -348,6 +351,9 @@ export class WorkQueueProcessor extends WorkerHost {
         },
         {
           delay: 60 * 60 * 1000, // 1 hour
+          // Stable id: if this job is retried after this point, the message is
+          // not queued twice while the delayed one is still waiting
+          jobId: getStaffWelcomeMessageJobId(userId),
         }
       );
     }
