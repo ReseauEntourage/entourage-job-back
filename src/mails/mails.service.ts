@@ -1,8 +1,10 @@
 import { Injectable, Logger, NotFoundException } from '@nestjs/common';
 import _ from 'lodash';
+import moment from 'moment-timezone';
 import { CompanyInvitation } from 'src/companies/models/company-invitation.model';
 import { HeardAboutFilters } from 'src/contacts/contacts.types';
 import { ContactUsFormDto } from 'src/contacts/dto';
+import { Event, EventMode } from 'src/events/event.types';
 import { MailjetTemplates } from 'src/external-services/mailjet/mailjet.types';
 import {
   HelpGroupNotificationEmail,
@@ -736,6 +738,40 @@ export class MailsService {
         reco2: formattedRecommendedProfiles[1] || null,
         reco3: formattedRecommendedProfiles[2] || null,
         nbReco: formattedRecommendedProfiles.length,
+      },
+    });
+  }
+
+  /**
+   * Invites a user who has finished their onboarding to join a welcome session.
+   * With no session to offer, the mail is still sent, with a waiting message
+   * and no registration call to action (`hasSessions` is false).
+   */
+  async sendWelcomeSessionInvitation(user: User, sessions: Event[]) {
+    this.logger.log(
+      `Sending welcome session invitation mail to user with email ${user.email}`
+    );
+    const eventsUrl = `${process.env.FRONT_URL}/backoffice/events`;
+    return this.queuesService.addToWorkQueue(Jobs.SEND_MAIL, {
+      toEmail: user.email,
+      userId: user.id,
+      replyTo: user.staffContact.email,
+      templateId: MailjetTemplates.WELCOME_SESSION_INVITATION,
+      variables: {
+        firstName: user.firstName,
+        role: getRoleString(user),
+        staffContact: user.staffContact,
+        eventsUrl,
+        hasSessions: sessions.length > 0,
+        sessions: sessions.map((session) => {
+          const start = moment.tz(session.startDate, 'Europe/Paris');
+          return {
+            date: start.locale('fr').format('dddd D MMMM'),
+            time: start.format('HH[h]mm'),
+            mode: session.mode === EventMode.ONLINE ? 'Visio' : 'Présentiel',
+            url: `${eventsUrl}/${session.salesForceId}`,
+          };
+        }),
       },
     });
   }

@@ -17,6 +17,7 @@ import { CompanyUser } from 'src/companies/models/company-user.model';
 import { Company } from 'src/companies/models/company.model';
 import { CurrentUserIdentityAttributes } from 'src/current-user/dto/current-user-identity.dto';
 import { Department } from 'src/departments/models/department.model';
+import { Event } from 'src/events/event.types';
 import { userFeatureFlagInclude } from 'src/feature-flags/models/user-feature-flag.helper';
 import { userAchievementInclude } from 'src/gamification/models/user-achievement/user-achievement.helper';
 import { MailsService } from 'src/mails/mails.service';
@@ -765,6 +766,10 @@ export class UsersService {
     recommendations: RecommendationDto[]
   ) {
     return this.mailsService.sendOnboardingCompletedMail(user, recommendations);
+  }
+
+  async sendWelcomeSessionInvitationMail(user: User, sessions: Event[]) {
+    return this.mailsService.sendWelcomeSessionInvitation(user, sessions);
   }
 
   async sendMailForNoResponseToFirstMessage(
