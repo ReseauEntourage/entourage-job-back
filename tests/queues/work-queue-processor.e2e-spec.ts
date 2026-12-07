@@ -38,6 +38,7 @@ describe('WorkQueueProcessor', () => {
       findOneByMail: jest.fn(),
       generatePostOnboardingWelcomeMessage: jest.fn(),
       sendOnboardingCompletedMail: jest.fn().mockResolvedValue(undefined),
+      sendWelcomeSessionInvitationMail: jest.fn().mockResolvedValue(undefined),
     };
     const userProfilesService = { findOneByUserId: jest.fn() };
     const messagingService = {
@@ -57,6 +58,11 @@ describe('WorkQueueProcessor', () => {
     const communicationLogsService = {
       recordSent: jest.fn().mockResolvedValue(undefined),
     };
+    const eventsService = {
+      findWelcomeSessionsForInvitation: jest
+        .fn()
+        .mockResolvedValue({ alreadyRegistered: false, sessions: [] }),
+    };
 
     const processor = new WorkQueueProcessor(
       workQueue as never,
@@ -70,7 +76,8 @@ describe('WorkQueueProcessor', () => {
       userProfileRecommendationsService as never,
       slackService as never,
       helpGroupNotificationEmailsService as never,
-      communicationLogsService as never
+      communicationLogsService as never,
+      eventsService as never
     );
 
     return {
@@ -87,6 +94,7 @@ describe('WorkQueueProcessor', () => {
       slackService,
       helpGroupNotificationEmailsService,
       communicationLogsService,
+      eventsService,
     };
   };
 
@@ -122,6 +130,10 @@ describe('WorkQueueProcessor', () => {
         'processBulkSendStaffMessagingMessage',
       ],
       [Jobs.ON_ONBOARDING_COMPLETED, 'processOnOnboardingCompleted'],
+      [
+        Jobs.SEND_WELCOME_SESSION_INVITATION_MAIL,
+        'processSendWelcomeSessionInvitationMail',
+      ],
     ])('routes the "%s" job to %s', async (name, method) => {
       const { processor } = build();
       const spy = jest
@@ -708,7 +720,7 @@ describe('WorkQueueProcessor', () => {
       expect(workQueue.add).toHaveBeenCalledWith(
         Jobs.SEND_STAFF_MESSAGING_MESSAGE,
         { addresseeEmail: 'u1@example.org', message: 'Welcome!' },
-        { delay: 60 * 60 * 1000 }
+        { delay: 60 * 60 * 1000, jobId: 'staff-welcome-message-u1' }
       );
       expect(usersService.sendOnboardingCompletedMail).toHaveBeenCalledWith(
         user,
@@ -827,6 +839,271 @@ describe('WorkQueueProcessor', () => {
         )
       ).resolves.toBe('Processed onboarding completion for user with id u1');
       expect(usersService.sendOnboardingCompletedMail).not.toHaveBeenCalled();
+    });
+
+    describe('welcome session invitation', () => {
+      const recipientProfile = { id: 'p1' };
+      const setup = (invitee: object) => {
+        const built = build();
+        built.usersService.findOneWithRelations.mockResolvedValue(invitee);
+        built.userProfilesService.findOneByUserId.mockResolvedValue(
+          recipientProfile
+        );
+        built.usersService.generatePostOnboardingWelcomeMessage.mockResolvedValue(
+          null
+        );
+        built.userProfileRecommendationsService.retrieveOrComputeRecommendationsForUserIdIA.mockResolvedValue(
+          [{}, {}, {}]
+        );
+        return built;
+      };
+      const run = (processor: WorkQueueProcessor) =>
+        processor.processOnOnboardingCompleted(
+          job(Jobs.ON_ONBOARDING_COMPLETED, { userId: 'u1' })
+        );
+
+      it.each([
+        ['a candidate', { ...user, role: 'Candidat' }],
+        [
+          'a coach who is not a company admin',
+          {
+            ...user,
+            role: 'Coach',
+            company: { companyUser: { isAdmin: false } },
+          },
+        ],
+        ['a coach without company', { ...user, role: 'Coach' }],
+      ])(
+        'schedules the invitation mail in one hour for %s',
+        async (_, invitee) => {
+          const { processor, workQueue } = setup(invitee);
+
+          await run(processor);
+
+          expect(workQueue.add).toHaveBeenCalledTimes(1);
+          expect(workQueue.add).toHaveBeenCalledWith(
+            Jobs.SEND_WELCOME_SESSION_INVITATION_MAIL,
+            { userId: 'u1' },
+            { delay: 60 * 60 * 1000, jobId: 'welcome-session-invitation-u1' }
+          );
+        }
+      );
+
+      it.each([
+        [
+          'a company admin',
+          {
+            ...user,
+            role: 'Coach',
+            company: { companyUser: { isAdmin: true } },
+          },
+        ],
+        ['a referer', { ...user, role: 'Prescripteur' }],
+        ['an admin', { ...user, role: 'Admin' }],
+      ])('does not schedule the invitation mail for %s', async (_, invitee) => {
+        const { processor, workQueue } = setup(invitee);
+
+        await run(processor);
+
+        expect(workQueue.add).not.toHaveBeenCalled();
+      });
+
+      it('schedules the invitation mail after the staff welcome message', async () => {
+        const { processor, usersService, workQueue } = setup({
+          ...user,
+          role: 'Candidat',
+        });
+        usersService.generatePostOnboardingWelcomeMessage.mockResolvedValue(
+          'Welcome!'
+        );
+
+        await run(processor);
+
+        expect(workQueue.add.mock.calls.map(([name]) => name)).toEqual([
+          Jobs.SEND_STAFF_MESSAGING_MESSAGE,
+          Jobs.SEND_WELCOME_SESSION_INVITATION_MAIL,
+        ]);
+      });
+
+      it('schedules the invitation mail even when the recommendations cannot be computed', async () => {
+        const { processor, userProfileRecommendationsService, workQueue } =
+          setup({ ...user, role: 'Candidat' });
+        userProfileRecommendationsService.retrieveOrComputeRecommendationsForUserIdIA.mockRejectedValue(
+          new Error('voyage down')
+        );
+
+        await run(processor);
+
+        expect(workQueue.add).toHaveBeenCalledTimes(1);
+      });
+
+      it('queues the same job ids again when the job is retried after the invitation could not be queued', async () => {
+        const { processor, usersService, workQueue } = setup({
+          ...user,
+          role: 'Candidat',
+        });
+        usersService.generatePostOnboardingWelcomeMessage.mockResolvedValue(
+          'Welcome!'
+        );
+        workQueue.add
+          .mockResolvedValueOnce(undefined)
+          .mockRejectedValueOnce(new Error('redis down'));
+
+        await expect(run(processor)).rejects.toThrow('redis down');
+        await run(processor);
+
+        const jobIds = workQueue.add.mock.calls.map(([, , opts]) => opts.jobId);
+        expect(jobIds).toEqual([
+          'staff-welcome-message-u1',
+          'welcome-session-invitation-u1',
+          'staff-welcome-message-u1',
+          'welcome-session-invitation-u1',
+        ]);
+      });
+
+      it('schedules nothing when the job fails before the end', async () => {
+        const { processor, usersService, workQueue } = build();
+        usersService.findOneWithRelations.mockResolvedValue(null);
+
+        await expect(run(processor)).rejects.toThrow();
+
+        expect(workQueue.add).not.toHaveBeenCalled();
+      });
+    });
+  });
+
+  describe('processSendWelcomeSessionInvitationMail', () => {
+    const invitee = {
+      id: 'u1',
+      email: 'u1@example.org',
+      role: 'Candidat',
+    };
+    const sessions = [{ salesForceId: 's1' }, { salesForceId: 's2' }];
+    const run = (processor: WorkQueueProcessor) =>
+      processor.processSendWelcomeSessionInvitationMail(
+        job(Jobs.SEND_WELCOME_SESSION_INVITATION_MAIL, { userId: 'u1' })
+      );
+
+    it('mails the upcoming sessions of the department of the profile', async () => {
+      const { processor, usersService, userProfilesService, eventsService } =
+        build();
+      usersService.findOneWithRelations.mockResolvedValue(invitee);
+      userProfilesService.findOneByUserId.mockResolvedValue({
+        department: 'Paris (75)',
+      });
+      eventsService.findWelcomeSessionsForInvitation.mockResolvedValue({
+        alreadyRegistered: false,
+        sessions,
+      });
+
+      const result = await run(processor);
+
+      expect(
+        eventsService.findWelcomeSessionsForInvitation
+      ).toHaveBeenCalledWith(
+        { email: 'u1@example.org', id: 'u1' },
+        'Paris (75)'
+      );
+      expect(
+        usersService.sendWelcomeSessionInvitationMail
+      ).toHaveBeenCalledWith(invitee, sessions);
+      expect(result).toContain('2 session(s)');
+    });
+
+    it('still mails the user when there is no session, to tell them dates are coming', async () => {
+      const { processor, usersService, userProfilesService } = build();
+      usersService.findOneWithRelations.mockResolvedValue(invitee);
+      userProfilesService.findOneByUserId.mockResolvedValue({
+        department: null,
+      });
+
+      await run(processor);
+
+      expect(
+        usersService.sendWelcomeSessionInvitationMail
+      ).toHaveBeenCalledWith(invitee, []);
+    });
+
+    it('mails the user even when the profile cannot be found', async () => {
+      const { processor, usersService, userProfilesService, eventsService } =
+        build();
+      usersService.findOneWithRelations.mockResolvedValue(invitee);
+      userProfilesService.findOneByUserId.mockResolvedValue(null);
+
+      await run(processor);
+
+      expect(
+        eventsService.findWelcomeSessionsForInvitation
+      ).toHaveBeenCalledWith({ email: 'u1@example.org', id: 'u1' }, null);
+      expect(usersService.sendWelcomeSessionInvitationMail).toHaveBeenCalled();
+    });
+
+    it('does not mail a user already registered to an upcoming session', async () => {
+      const { processor, usersService, userProfilesService, eventsService } =
+        build();
+      usersService.findOneWithRelations.mockResolvedValue(invitee);
+      userProfilesService.findOneByUserId.mockResolvedValue({});
+      eventsService.findWelcomeSessionsForInvitation.mockResolvedValue({
+        alreadyRegistered: true,
+        sessions: [],
+      });
+
+      const result = await run(processor);
+
+      expect(
+        usersService.sendWelcomeSessionInvitationMail
+      ).not.toHaveBeenCalled();
+      expect(result).toContain('already registered');
+    });
+
+    it('skips without failing when the user deleted their account', async () => {
+      const { processor, usersService, eventsService } = build();
+      usersService.findOneWithRelations.mockResolvedValue(null);
+
+      await expect(run(processor)).resolves.toContain('not found');
+
+      expect(
+        eventsService.findWelcomeSessionsForInvitation
+      ).not.toHaveBeenCalled();
+      expect(
+        usersService.sendWelcomeSessionInvitationMail
+      ).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ['a referer', { ...invitee, role: 'Prescripteur' }],
+      [
+        'a company admin',
+        {
+          ...invitee,
+          role: 'Coach',
+          company: { companyUser: { isAdmin: true } },
+        },
+      ],
+    ])('does not mail %s', async (_, other) => {
+      const { processor, usersService } = build();
+      usersService.findOneWithRelations.mockResolvedValue(other);
+
+      await run(processor);
+
+      expect(
+        usersService.sendWelcomeSessionInvitationMail
+      ).not.toHaveBeenCalled();
+    });
+
+    it('lets a Salesforce failure bubble up so that the job is retried', async () => {
+      const { processor, usersService, userProfilesService, eventsService } =
+        build();
+      usersService.findOneWithRelations.mockResolvedValue(invitee);
+      userProfilesService.findOneByUserId.mockResolvedValue({});
+      eventsService.findWelcomeSessionsForInvitation.mockRejectedValue(
+        new Error('Salesforce down')
+      );
+
+      await expect(run(processor)).rejects.toThrow('Salesforce down');
+      expect(
+        usersService.sendWelcomeSessionInvitationMail
+      ).not.toHaveBeenCalled();
     });
   });
 

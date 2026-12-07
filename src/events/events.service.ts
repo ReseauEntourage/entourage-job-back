@@ -82,6 +82,77 @@ export class EventsService {
   }
 
   /**
+   * Welcome sessions to offer to a user who has finished their onboarding.
+   * Follows the "Webinaire" step of the onboarding wizard: welcome sessions and
+   * Entourage Pro coffees, upcoming only, filtered on the department of the
+   * user profile (plus national sessions), 6 at most.
+   *
+   * The Salesforce contact is resolved first: without a contact, `isParticipating`
+   * has no effect on the Salesforce query and would return every session, so the
+   * user is then considered as not registered.
+   * Salesforce errors are not caught, so that the calling job is retried.
+   * @param user user the sessions are offered to
+   * @param department department of the user profile, formatted as `Paris (75)`
+   * @returns whether the user is already registered to an upcoming session, and
+   * the sessions to offer otherwise
+   */
+  async findWelcomeSessionsForInvitation(
+    user: { email: string; id: string },
+    department: string | null
+  ): Promise<{ alreadyRegistered: boolean; sessions: Event[] }> {
+    const eventTypes = [EventType.WELCOME_SESSION, EventType.COFFEE_SESSION];
+
+    const contact = await this.salesforceService.findContact(
+      user.email,
+      undefined,
+      user.id
+    );
+    if (contact) {
+      const registeredSessions = await this.findAllEvents(
+        user.email,
+        1,
+        0,
+        false,
+        true,
+        '',
+        undefined,
+        eventTypes,
+        [],
+        undefined,
+        user.id
+      );
+      if (registeredSessions.length > 0) {
+        return { alreadyRegistered: true, sessions: [] };
+      }
+    }
+
+    const departmentCode = department?.match(/\(([^)]+)\)/)?.[1];
+    const userDepartment = departmentCode
+      ? (await this.departmentsService.findAll(departmentCode)).find(
+          ({ value }) => value === departmentCode
+        )
+      : undefined;
+
+    const sessions = await this.findAllEvents(
+      user.email,
+      6,
+      0,
+      false,
+      null,
+      '',
+      undefined,
+      eventTypes,
+      userDepartment ? [userDepartment.id] : [],
+      undefined,
+      user.id
+    );
+    return {
+      alreadyRegistered: false,
+      sessions: sessions.filter((session) => session.startDate),
+    };
+  }
+
+  /**
    * Find event by ID
    * @param userEmail email of the user making the request
    * @param eventId Salesforce Campaign ID of the event

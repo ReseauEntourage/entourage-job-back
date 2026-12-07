@@ -30,6 +30,7 @@ export const Jobs = {
   UPDATE_SALESFORCE_USER_COMPANY: 'update_salesforce_user_company',
   ON_ONBOARDING_COMPLETED: 'on_onboarding_completed',
   SEND_STAFF_MESSAGING_MESSAGE: 'send_staff_messaging_message',
+  SEND_WELCOME_SESSION_INVITATION_MAIL: 'send_welcome_session_invitation_mail',
   BULK_SEND_STAFF_MESSAGING_MESSAGE: 'bulk_send_staff_messaging_message',
   SEND_HELP_GROUP_NOTIFICATION_EMAIL: 'send_help_group_notification_email',
 
@@ -104,6 +105,7 @@ type JobsData = {
   [Jobs.UPDATE_SALESFORCE_USER_COMPANY]: UpdateSalesforceUserCompanyJob;
   [Jobs.ON_ONBOARDING_COMPLETED]: OnOnboardingCompletedJob;
   [Jobs.SEND_STAFF_MESSAGING_MESSAGE]: SendStaffMessagingMessageJob;
+  [Jobs.SEND_WELCOME_SESSION_INVITATION_MAIL]: SendWelcomeSessionInvitationMailJob;
   [Jobs.BULK_SEND_STAFF_MESSAGING_MESSAGE]: BulkSendStaffMessagingMessageJob;
   [Jobs.SEND_HELP_GROUP_NOTIFICATION_EMAIL]: SendHelpGroupNotificationEmailJob;
 
@@ -217,6 +219,10 @@ export interface UpdateSalesforceUserCompanyJob {
 export interface OnOnboardingCompletedJob {
   // Do not send the staff welcome message (accounts caught up by the backfill)
   skipWelcomeMessage?: boolean;
+  userId: string;
+}
+
+export interface SendWelcomeSessionInvitationMailJob {
   userId: string;
 }
 
