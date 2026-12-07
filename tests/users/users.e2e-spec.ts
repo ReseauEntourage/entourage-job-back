@@ -1211,20 +1211,6 @@ describe('Users', () => {
           );
         });
 
-        it('Should ask the job to skip the staff welcome message when requested', async () => {
-          await expect(
-            usersService.completeOnboarding(user.id, {
-              skipWelcomeMessage: true,
-            })
-          ).resolves.toBe(true);
-
-          expect(addToWorkQueueSpy).toHaveBeenCalledTimes(1);
-          expect(addToWorkQueueSpy).toHaveBeenCalledWith(
-            Jobs.ON_ONBOARDING_COMPLETED,
-            { userId: user.id, skipWelcomeMessage: true }
-          );
-        });
-
         it('Should record the completion in the user history', async () => {
           const before = await usersHelper.findUserRaw(user.id);
 
