@@ -15,3 +15,15 @@ allowBuilds:
   '@scarf/scarf': false
   core-js: false
   core-js-pure: false
+overrides:
+  # Align every transitive @types/node with the Node 26 runtime.
+  '@types/node': ^26.0.0
+  # Security overrides for transitive dependencies flagged by Dependabot.
+  # Remove an entry once every parent package ships a patched range on its own.
+  'body-parser@<2.4.0': ^2.4.0
+  'brace-expansion@<1.1.22': ^1.1.22
+  'brace-expansion@>=2.0.0 <2.1.7': ^2.1.8
+  'glob@>=9.0.0 <13.0.7': ^13.0.7
+  'handlebars@<4.7.10': ^4.7.10
+  'minimatch@>=7.0.0 <11.0.8': ^11.0.10
+  'uuid@<11.1.1': ^11.1.1

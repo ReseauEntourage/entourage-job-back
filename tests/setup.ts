@@ -22,7 +22,11 @@ jest.mock('ioredis', () => {
       .mockImplementation((key) =>
         Promise.resolve(this.keyValueStore[key] || null)
       );
-    set = jest.fn().mockImplementation((key, value) => {
+    // Honours the NX flag ("only if absent"), used for locks
+    set = jest.fn().mockImplementation((key, value, ...args) => {
+      if (args.includes('NX') && key in this.keyValueStore) {
+        return Promise.resolve(null);
+      }
       this.keyValueStore[key] = value;
       return Promise.resolve('OK');
     });
@@ -30,6 +34,16 @@ jest.mock('ioredis', () => {
       delete this.keyValueStore[key];
       return Promise.resolve(1);
     });
+    // Only the compare-and-delete script of the locks is emulated
+    eval = jest
+      .fn()
+      .mockImplementation((_script, _numKeys, key: string, token: string) => {
+        if (this.keyValueStore[key] === token) {
+          delete this.keyValueStore[key];
+          return Promise.resolve(1);
+        }
+        return Promise.resolve(0);
+      });
     flushall = jest.fn().mockImplementation(() => {
       this.keyValueStore = {};
       return Promise.resolve('OK');

@@ -1,8 +1,11 @@
 // events.utils relies on moment-timezone having been loaded by another module
 import 'moment-timezone';
 
-import { EventType } from './event.types';
-import { convertSalesforceCampaignToEvent } from './events.utils';
+import { EventType, SalesforceEventTypes } from './event.types';
+import {
+  convertSalesforceCampaignToEvent,
+  IN_PERSON_PRO_EVENTS_FORMAT,
+} from './events.utils';
 
 describe('convertSalesforceCampaignToEvent', () => {
   it('maps the "Evenement de convivialité" Salesforce type to EventType.FRIENDLINESS', () => {
@@ -99,6 +102,68 @@ describe('convertSalesforceCampaignToEvent', () => {
 
       expect(event).not.toBeNull();
       expect(event?.eventType).toBe(EventType.NETWORKING);
+    });
+  });
+
+  describe('in-person Entourage Pro events format', () => {
+    it('lists Bordeaux among the cities', () => {
+      expect(IN_PERSON_PRO_EVENTS_FORMAT).toBe(
+        'En présentiel à Paris, Rennes, Lille, Lyon et Bordeaux.'
+      );
+    });
+
+    it.each([
+      [SalesforceEventTypes.COFFEE_SESSION, EventType.COFFEE_SESSION],
+      [SalesforceEventTypes.NETWORKING, EventType.NETWORKING],
+      [SalesforceEventTypes.SPEED_MEETING, EventType.SPEED_MEETING],
+      [SalesforceEventTypes.PHOTO_SHOOTING, EventType.PHOTO_SHOOTING],
+      [SalesforceEventTypes.APERO_COACH, EventType.APERO_COACH],
+    ])(
+      'shows the in-person format for the "%s" Salesforce type',
+      (salesforceType, eventType) => {
+        const event = convertSalesforceCampaignToEvent({
+          Id: 'a005',
+          Name: 'Événement en présentiel',
+          Type_evenement__c: salesforceType,
+        });
+
+        expect(event?.eventType).toBe(eventType);
+        expect(event?.format).toBe(IN_PERSON_PRO_EVENTS_FORMAT);
+      }
+    );
+
+    it('keeps the online format of the welcome session', () => {
+      const event = convertSalesforceCampaignToEvent({
+        Id: 'a006',
+        Name: 'Rdv de bienvenue',
+        Type_evenement__c: SalesforceEventTypes.WELCOME_SESSION,
+      });
+
+      expect(event?.eventType).toBe(EventType.WELCOME_SESSION);
+      expect(event?.format).toBe('Webinaire - En ligne');
+    });
+
+    it('keeps the generic in-person format of the Entourage apéro', () => {
+      const event = convertSalesforceCampaignToEvent({
+        Id: 'a007',
+        Name: 'Apéro Entourage',
+        Type_evenement__c: SalesforceEventTypes.APERO_ENTOURAGE,
+      });
+
+      expect(event?.eventType).toBe(EventType.APERO_ENTOURAGE);
+      expect(event?.format).toBe('En présentiel');
+    });
+
+    it('keeps the mode-based format of the Entourage Pro workshop', () => {
+      const event = convertSalesforceCampaignToEvent({
+        Id: 'a008',
+        Name: 'Atelier Entourage Pro',
+        Type_evenement__c: SalesforceEventTypes.WORKSHOP,
+        En_ligne__c: 'Oui',
+      });
+
+      expect(event?.eventType).toBe(EventType.WORKSHOP);
+      expect(event?.format).toBe('En ligne');
     });
   });
 });
