@@ -98,7 +98,7 @@ export class AuthController {
         rejectsBreachedPasswords: { type: 'boolean', example: true },
         examplePassphrase: {
           type: 'string',
-          example: 'ensemble on ouvre des portes',
+          example: 'ensemble, on ouvre des portes',
         },
       },
     },

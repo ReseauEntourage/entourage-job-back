@@ -456,7 +456,7 @@ describe('UserCreation', () => {
   describe('POST /registration - Create user through registration', () => {
     it.each([
       ['Abcdef1!xyz', 'PASSWORD_TOO_SHORT'],
-      ['ensemble on ouvre des portes', 'PASSWORD_IS_EXAMPLE'],
+      ['ensemble, on ouvre des portes', 'PASSWORD_IS_EXAMPLE'],
       [BREACHED_TEST_PASSWORD, 'PASSWORD_BREACHED'],
     ])(
       'Should return 400 and create no account if the password is refused (%s)',

@@ -4,7 +4,7 @@
  */
 export const PASSWORD_MIN_LENGTH = 12;
 export const PASSWORD_MAX_LENGTH = 128;
-export const EXAMPLE_PASSPHRASE = 'ensemble on ouvre des portes';
+export const EXAMPLE_PASSPHRASE = 'ensemble, on ouvre des portes';
 
 export const PWNED_PASSWORDS_RANGE_URL =
   'https://api.pwnedpasswords.com/range/';

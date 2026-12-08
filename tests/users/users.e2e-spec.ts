@@ -1315,7 +1315,7 @@ describe('Users', () => {
         });
         it.each([
           ['Abcdef1!xyz', 'PASSWORD_TOO_SHORT'],
-          ['ensemble on ouvre des portes', 'PASSWORD_IS_EXAMPLE'],
+          ['ensemble, on ouvre des portes', 'PASSWORD_IS_EXAMPLE'],
           [BREACHED_TEST_PASSWORD, 'PASSWORD_BREACHED'],
         ])(
           'Should return 400 with the reason, not 401, if the new password %p is refused',

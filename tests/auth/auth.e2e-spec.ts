@@ -350,7 +350,7 @@ describe('Auth', () => {
       });
       it.each([
         ['Abcdef1!xyz', 'PASSWORD_TOO_SHORT'],
-        ['  Ensemble  on ouvre des Portes ', 'PASSWORD_IS_EXAMPLE'],
+        ['  Ensemble,  on ouvre des Portes ', 'PASSWORD_IS_EXAMPLE'],
         [BREACHED_TEST_PASSWORD, 'PASSWORD_BREACHED'],
       ])(
         'Should return 400 with the reason and keep the password, if %p is refused',
@@ -418,7 +418,7 @@ describe('Auth', () => {
         maxLength: 128,
         requiredCharacterTypes: [],
         rejectsBreachedPasswords: true,
-        examplePassphrase: 'ensemble on ouvre des portes',
+        examplePassphrase: 'ensemble, on ouvre des portes',
       });
       expect(response.headers['cache-control']).toBe('public, max-age=300');
     });

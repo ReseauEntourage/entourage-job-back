@@ -44,7 +44,7 @@ describe('Password policy', () => {
       ['z'.repeat(64)],
       ['y'.repeat(128)],
       ["mon chat aime le soleil d'hiver"],
-      ['ensemble on ouvre des portes closes'],
+      ['ensemble, on ouvre des portes closes'],
     ])('accepts %s', async (password) => {
       expect(await service.validateNewPassword(password)).toEqual({
         ok: true,
@@ -62,9 +62,9 @@ describe('Password policy', () => {
     });
 
     it.each([
-      ['ensemble on ouvre des portes'],
-      ['Ensemble on ouvre des Portes'],
-      ['  ensemble  on ouvre des portes '],
+      ['ensemble, on ouvre des portes'],
+      ['Ensemble, on ouvre des Portes'],
+      ['  ensemble,  on ouvre des portes '],
     ])('refuses the help example %p', async (password) => {
       expect(await service.validateNewPassword(password)).toEqual({
         ok: false,
@@ -106,7 +106,7 @@ describe('Password policy', () => {
         maxLength: 128,
         requiredCharacterTypes: [],
         rejectsBreachedPasswords: true,
-        examplePassphrase: 'ensemble on ouvre des portes',
+        examplePassphrase: 'ensemble, on ouvre des portes',
       });
     });
   });

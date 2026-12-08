@@ -166,7 +166,7 @@ describe('Refered candidate account activation', () => {
         'a',
         'abcdefgh',
         'Abcdef1!xyz',
-        'ensemble on ouvre des portes',
+        'ensemble, on ouvre des portes',
         BREACHED_TEST_PASSWORD,
       ]) {
         const byToken = await request(server)
