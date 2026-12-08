@@ -9,7 +9,7 @@ import { ElearningService } from 'src/elearning/elearning.service';
 import { ElearningCompletion } from 'src/elearning/models/elearning-completion.model';
 import { MailsService } from 'src/mails/mails.service';
 import { QueuesService } from 'src/queues/producers/queues.service';
-import { REDIS_CLIENT } from 'src/redis/redis.module';
+import { REDIS_CLIENT } from 'src/redis/redis.constants';
 import { UserRoles } from 'src/users/users.types';
 import { CustomTestingModule } from 'tests/custom-testing.module';
 import { DatabaseHelper } from 'tests/database.helper';

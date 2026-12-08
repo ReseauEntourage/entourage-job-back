@@ -6,7 +6,7 @@ import { AuthController } from 'src/auth/auth.controller';
 import { CORS_OPTIONS } from 'src/cors.options';
 import { MailsService } from 'src/mails/mails.service';
 import { QueuesService } from 'src/queues/producers/queues.service';
-import { REDIS_CLIENT } from 'src/redis/redis.module';
+import { REDIS_CLIENT } from 'src/redis/redis.constants';
 import { User } from 'src/users/models';
 import { UserRoles } from 'src/users/users.types';
 import { APIResponse } from 'src/utils/types';
@@ -177,8 +177,9 @@ describe('Auth', () => {
       expect(response.status).toBe(429);
       expect(Number(response.headers['retry-after-account'])).toBe(15 * 60);
     });
-    it('Should count the email whatever its case and spaces', async () => {
-      await exhaustAttempts(` ${candidate.user.email.toUpperCase()} `);
+    // Spaces are covered by the unit tests: the login validates the email first
+    it('Should count the email whatever its case', async () => {
+      await exhaustAttempts(candidate.user.email.toUpperCase());
 
       const response = await login(candidate.user.email, password);
       expect(response.status).toBe(429);
@@ -355,10 +356,9 @@ describe('Auth', () => {
         'Should return 400 with the reason and keep the password, if %p is refused',
         async (newPassword, message) => {
           const token = await authHelper.getResetToken(candidate.id);
-          const response: APIResponse<AuthController['resetPassword']> =
-            await request(server)
-              .post(`${route}/reset/${candidate.id}/${token}`)
-              .send({ newPassword, confirmPassword: newPassword });
+          const response = await request(server)
+            .post(`${route}/reset/${candidate.id}/${token}`)
+            .send({ newPassword, confirmPassword: newPassword });
 
           expect(response.status).toBe(400);
           expect(response.body.message).toBe(message);
@@ -411,8 +411,7 @@ describe('Auth', () => {
   });
   describe('/password-policy - Password policy', () => {
     it('Should return 200 and the rule in force, without being logged in', async () => {
-      const response: APIResponse<AuthController['getPasswordPolicy']> =
-        await request(server).get(`${route}/password-policy`);
+      const response = await request(server).get(`${route}/password-policy`);
       expect(response.status).toBe(200);
       expect(response.body).toStrictEqual({
         minLength: 12,

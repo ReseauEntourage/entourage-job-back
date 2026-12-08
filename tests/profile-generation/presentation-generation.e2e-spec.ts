@@ -10,7 +10,7 @@ import { SCHEMA_VERSION } from 'src/external-services/cv-extraction/cv-extractio
 import { Nudge } from 'src/nudge/models';
 import type { ProfileGenerationService } from 'src/profile-generation/profile-generation.service';
 import { QueuesService } from 'src/queues/producers/queues.service';
-import { REDIS_CLIENT } from 'src/redis/redis.module';
+import { REDIS_CLIENT } from 'src/redis/redis.constants';
 import { UserProfilesService } from 'src/user-profiles/user-profiles.service';
 import { UserSocialSituationsService } from 'src/user-social-situations/user-social-situations.service';
 import { Genders, UserRoles } from 'src/users/users.types';

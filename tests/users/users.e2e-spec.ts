@@ -1320,11 +1320,10 @@ describe('Users', () => {
         ])(
           'Should return 400 with the reason, not 401, if the new password %p is refused',
           async (newPassword, message) => {
-            const response: APIResponse<UsersController['updatePassword']> =
-              await request(server)
-                .put(`${route}/me/password`)
-                .set('authorization', `Bearer ${loggedInCandidate.token}`)
-                .send({ oldPassword: password, newPassword });
+            const response = await request(server)
+              .put(`${route}/me/password`)
+              .set('authorization', `Bearer ${loggedInCandidate.token}`)
+              .send({ oldPassword: password, newPassword });
             expect(response.status).toBe(400);
             expect(response.body.message).toBe(message);
           }

@@ -16,7 +16,7 @@ import { Nudge } from 'src/nudge/models';
 import { Organization } from 'src/organizations/models';
 import { QueuesService } from 'src/queues/producers/queues.service';
 import { Jobs } from 'src/queues/queues.types';
-import { REDIS_CLIENT } from 'src/redis/redis.module';
+import { REDIS_CLIENT } from 'src/redis/redis.constants';
 import { UsersService } from 'src/users/users.service';
 import { OnboardingStatus, UserRoles } from 'src/users/users.types';
 import { UsersCreationController } from 'src/users-creation/users-creation.controller';
@@ -32,6 +32,9 @@ import { QueuesServiceMock } from 'tests/queues/queues.service.mock';
 import { clearThrottlerStorage } from 'tests/throttler.helper';
 import { UserFactory } from 'tests/users/user.factory';
 import { LoggedInUser, UsersHelper } from 'tests/users/users.helper';
+
+// The factory's user.password is a hash, which the password policy refuses
+const REGISTRATION_PASSWORD = 'une phrase de passe pour s inscrire';
 
 describe('UserCreation', () => {
   let app: INestApplication;
@@ -518,7 +521,7 @@ describe('UserCreation', () => {
       const userToSend = {
         ...userValues,
         ...userProfileValues,
-        password: user.password,
+        password: REGISTRATION_PASSWORD,
         campaign: '1234',
         workingRight: CandidateYesNoNSPP.YES,
         materialInsecurity: CandidateYesNo.YES,
@@ -578,7 +581,7 @@ describe('UserCreation', () => {
       const userToSend = {
         ...userValues,
         ...userProfileValues,
-        password: user.password,
+        password: REGISTRATION_PASSWORD,
         campaign: '1234',
         birthDate: '1996-24-04',
         materialInsecurity: CandidateYesNo.YES,
@@ -637,7 +640,7 @@ describe('UserCreation', () => {
         ...userValues,
         ...userProfileValues,
         ...userOrganizationValues,
-        password: user.password,
+        password: REGISTRATION_PASSWORD,
         birthDate: '1996-24-04',
         materialInsecurity: CandidateYesNo.YES,
         networkInsecurity: CandidateYesNo.NO,
@@ -695,7 +698,7 @@ describe('UserCreation', () => {
         role: user.role,
         gender: user.gender,
         department: 'Paris (75)' as Department,
-        password: user.password,
+        password: REGISTRATION_PASSWORD,
         birthDate: '1996-24-04',
         materialInsecurity: CandidateYesNo.YES,
         networkInsecurity: CandidateYesNo.NO,
@@ -732,7 +735,7 @@ describe('UserCreation', () => {
         role: user.role,
         gender: user.gender,
         department: 'Paris (75)' as Department,
-        password: user.password,
+        password: REGISTRATION_PASSWORD,
         birthDate: '1996-24-04',
         materialInsecurity: CandidateYesNo.YES,
         networkInsecurity: CandidateYesNo.NO,
@@ -782,7 +785,7 @@ describe('UserCreation', () => {
           phone: firstAdmin.phone,
           role: firstAdmin.role,
           gender: firstAdmin.gender,
-          password: firstAdmin.password,
+          password: REGISTRATION_PASSWORD,
           ...commonFields,
         });
       expect(firstResponse.status).toBe(201);
@@ -804,7 +807,7 @@ describe('UserCreation', () => {
           phone: secondUser.phone,
           role: secondUser.role,
           gender: secondUser.gender,
-          password: secondUser.password,
+          password: REGISTRATION_PASSWORD,
           ...commonFields,
         });
       expect(secondResponse.status).toBe(201);
@@ -839,7 +842,7 @@ describe('UserCreation', () => {
       const userToSend = {
         ...userValues,
         ...userProfileValues,
-        password: user.password,
+        password: REGISTRATION_PASSWORD,
         birthDate: '1996-24-04',
         materialInsecurity: CandidateYesNo.YES,
         networkInsecurity: CandidateYesNo.NO,
@@ -879,7 +882,7 @@ describe('UserCreation', () => {
       const userToSend = {
         ...userValues,
         ...userProfileValues,
-        password: user.password,
+        password: REGISTRATION_PASSWORD,
       };
 
       const response: APIResponse<
@@ -907,7 +910,7 @@ describe('UserCreation', () => {
       const userToSend = {
         ...userValues,
         ...userProfileValues,
-        password: user.password,
+        password: REGISTRATION_PASSWORD,
       };
 
       const response: APIResponse<
@@ -935,7 +938,7 @@ describe('UserCreation', () => {
       const userToSend = {
         ...userValues,
         ...userProfileValues,
-        password: user.password,
+        password: REGISTRATION_PASSWORD,
       };
 
       const response: APIResponse<
@@ -966,7 +969,7 @@ describe('UserCreation', () => {
       const userToSend = {
         ...userValues,
         ...userProfileValues,
-        password: user.password,
+        password: REGISTRATION_PASSWORD,
         birthDate: '1996-24-04',
       };
 
@@ -998,7 +1001,7 @@ describe('UserCreation', () => {
       const userToSend = {
         ...userValues,
         ...userProfileValues,
-        password: user.password,
+        password: REGISTRATION_PASSWORD,
         birthDate: '1996-24-04',
       };
 
@@ -1033,7 +1036,7 @@ describe('UserCreation', () => {
       const userToSend = {
         ...userValues,
         ...userProfileValues,
-        password: user.password,
+        password: REGISTRATION_PASSWORD,
         materialInsecurity: CandidateYesNo.YES,
         networkInsecurity: CandidateYesNo.NO,
         birthDate: '1996-24-04',

@@ -8,7 +8,7 @@ import { BusinessSector } from 'src/business-sectors/models';
 import { S3Service } from 'src/external-services/aws/s3.service';
 import { Nudge } from 'src/nudge/models';
 import { QueuesService } from 'src/queues/producers/queues.service';
-import { REDIS_CLIENT } from 'src/redis/redis.module';
+import { REDIS_CLIENT } from 'src/redis/redis.constants';
 import { UserRoles } from 'src/users/users.types';
 import { UsersCreationController } from 'src/users-creation/users-creation.controller';
 import { APIResponse } from 'src/utils/types';
