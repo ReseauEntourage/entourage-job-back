@@ -87,3 +87,13 @@ jest.mock('@slack/bolt', () => {
     })),
   };
 });
+
+// E2E tests must never call the real Pwned Passwords API: the HIBP client
+// reports a single known test password as breached. Its own unit tests load
+// the real implementation with jest.requireActual.
+jest.mock('src/auth/password-policy/pwned-passwords.client', () => {
+  const { PwnedPasswordsClientMock } = jest.requireActual<
+    typeof import('tests/auth/pwned-passwords.client.mock')
+  >('tests/auth/pwned-passwords.client.mock');
+  return { PwnedPasswordsClient: PwnedPasswordsClientMock };
+});
