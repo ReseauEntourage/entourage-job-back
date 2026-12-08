@@ -1,6 +1,6 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import Redis from 'ioredis';
-import { REDIS_CLIENT } from 'src/redis/redis.module';
+import { REDIS_CLIENT } from 'src/redis/redis.constants';
 import { accountThrottleRedisKeys } from './account-throttle';
 
 @Injectable()

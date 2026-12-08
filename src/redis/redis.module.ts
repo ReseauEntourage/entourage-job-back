@@ -3,7 +3,9 @@ import { ConfigModule } from '@nestjs/config';
 import Redis from 'ioredis';
 import { getRedisOptions } from '../app.module';
 
-export const REDIS_CLIENT = 'REDIS_CLIENT';
+import { REDIS_CLIENT } from './redis.constants';
+
+export { REDIS_CLIENT };
 export const REDIS_OPTIONS = 'REDIS_OPTIONS';
 
 export const createRedisClient = () => {
