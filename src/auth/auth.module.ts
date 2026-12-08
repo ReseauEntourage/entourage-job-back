@@ -7,6 +7,7 @@ import { ProfileGenerationModule } from 'src/profile-generation/profile-generati
 import { QueuesModule } from 'src/queues/producers/queues.module';
 import { SessionsModule } from 'src/sessions/sessions.module';
 import { SessionsService } from 'src/sessions/sessions.service';
+import { LoginThrottleService } from 'src/throttler/login-throttle.service';
 import { UserProfilesModule } from 'src/user-profiles/user-profiles.module';
 import { UsersModule } from 'src/users/users.module';
 import { UsersStatsModule } from 'src/users-stats/users-stats.module';
@@ -34,7 +35,13 @@ import { PasswordPolicyModule } from './password-policy/password-policy.module';
     PasswordPolicyModule,
   ],
   controllers: [AuthController],
-  providers: [AuthService, SessionsService, LocalStrategy, JwtStrategy],
+  providers: [
+    AuthService,
+    SessionsService,
+    LocalStrategy,
+    JwtStrategy,
+    LoginThrottleService,
+  ],
   exports: [AuthService],
 })
 export class AuthModule {}

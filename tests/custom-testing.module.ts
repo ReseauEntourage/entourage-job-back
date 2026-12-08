@@ -27,11 +27,12 @@ import { PostsModule } from 'src/posts/posts.module';
 import { ProfileGenerationModule } from 'src/profile-generation/profile-generation.module';
 import { ReadDocumentsModule } from 'src/read-documents/read-documents.module';
 import { RecruitementAlertsModule } from 'src/recruitement-alerts/recruitement-alerts.module';
-import { RedisModule } from 'src/redis/redis.module';
+import { RedisModule, REDIS_CLIENT } from 'src/redis/redis.module';
 import { ReportsAdminModule } from 'src/reports-admin/reports-admin.module';
 import { RevisionsModule } from 'src/revisions/revisions.module';
 import { SkillsModule } from 'src/skills/skills.module';
 import { SupportCampaignModule } from 'src/support-campaign/support-campaign.module';
+import { createThrottlerOptions } from 'src/throttler/throttler-options';
 import { UserProfilesModule } from 'src/user-profiles/user-profiles.module';
 import { UserSocialSituationsModule } from 'src/user-social-situations/user-social-situations.module';
 import { UsersByIdModule } from 'src/users/users-by-id.module';
@@ -70,12 +71,11 @@ import { UsersTestingModule } from './users/users-testing.module';
     }),
     RedisModule,
     SequelizeModule.forRoot(getSequelizeOptions()),
-    ThrottlerModule.forRoot([
-      {
-        ttl: 60000,
-        limit: 100,
-      },
-    ]),
+    ThrottlerModule.forRootAsync({
+      imports: [RedisModule],
+      inject: [REDIS_CLIENT],
+      useFactory: createThrottlerOptions,
+    }),
     // Note: BullModule n'est pas configuré pour les tests car QueuesTestingModule
     // mocke directement le QueuesService, évitant ainsi le besoin d'une vraie connexion Redis
 

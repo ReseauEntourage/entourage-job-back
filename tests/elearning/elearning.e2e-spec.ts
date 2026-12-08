@@ -1,15 +1,17 @@
 import { randomUUID } from 'crypto';
 import { INestApplication } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
-import { ThrottlerStorage, ThrottlerStorageService } from '@nestjs/throttler';
+import Redis from 'ioredis';
 import request from 'supertest';
 import { MailsService } from 'src/mails/mails.service';
 import { QueuesService } from 'src/queues/producers/queues.service';
+import { REDIS_CLIENT } from 'src/redis/redis.module';
 import { UserRoles } from 'src/users/users.types';
 import { CustomTestingModule } from 'tests/custom-testing.module';
 import { DatabaseHelper } from 'tests/database.helper';
 import { MailsServiceMock } from 'tests/mails/mails.service.mock';
 import { QueuesServiceMock } from 'tests/queues/queues.service.mock';
+import { clearThrottlerStorage } from 'tests/throttler.helper';
 import { UsersHelper } from 'tests/users/users.helper';
 import { ElearningUnitFactory } from './elearning-unit.factory';
 
@@ -21,7 +23,7 @@ describe('Elearning', () => {
   let databaseHelper: DatabaseHelper;
   let usersHelper: UsersHelper;
   let elearningUnitFactory: ElearningUnitFactory;
-  let throttlerStorage: ThrottlerStorageService;
+  let redisClient: Redis;
 
   const route = '/elearning';
 
@@ -43,8 +45,7 @@ describe('Elearning', () => {
     usersHelper = moduleFixture.get<UsersHelper>(UsersHelper);
     elearningUnitFactory =
       moduleFixture.get<ElearningUnitFactory>(ElearningUnitFactory);
-    throttlerStorage =
-      moduleFixture.get<ThrottlerStorageService>(ThrottlerStorage);
+    redisClient = moduleFixture.get<Redis>(REDIS_CLIENT);
   });
 
   afterAll(async () => {
@@ -58,7 +59,7 @@ describe('Elearning', () => {
 
   beforeEach(async () => {
     await databaseHelper.resetTestDB();
-    throttlerStorage.storage.clear();
+    await clearThrottlerStorage(redisClient);
   });
 
   describe('GET /units', () => {

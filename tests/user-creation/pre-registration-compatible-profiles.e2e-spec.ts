@@ -1,13 +1,14 @@
 /* eslint-disable no-console */
 import { INestApplication } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
-import { ThrottlerStorage, ThrottlerStorageService } from '@nestjs/throttler';
+import Redis from 'ioredis';
 import request from 'supertest';
 import { QueueMocks, S3Mocks } from '../mocks.types';
 import { BusinessSector } from 'src/business-sectors/models';
 import { S3Service } from 'src/external-services/aws/s3.service';
 import { Nudge } from 'src/nudge/models';
 import { QueuesService } from 'src/queues/producers/queues.service';
+import { REDIS_CLIENT } from 'src/redis/redis.module';
 import { UserRoles } from 'src/users/users.types';
 import { UsersCreationController } from 'src/users-creation/users-creation.controller';
 import { APIResponse } from 'src/utils/types';
@@ -16,6 +17,7 @@ import { CustomTestingModule } from 'tests/custom-testing.module';
 import { DatabaseHelper } from 'tests/database.helper';
 import { NudgesHelper } from 'tests/nudges/nudges.helper';
 import { QueuesServiceMock } from 'tests/queues/queues.service.mock';
+import { clearThrottlerStorage } from 'tests/throttler.helper';
 import { UserFactory } from 'tests/users/user.factory';
 
 describe('UsersCreation - GET /users/registration/compatible-profiles', () => {
@@ -27,7 +29,7 @@ describe('UsersCreation - GET /users/registration/compatible-profiles', () => {
   let userFactory: UserFactory;
   let businessSectorsHelper: BusinessSectorHelper;
   let nudgesHelper: NudgesHelper;
-  let throttlerStorage: ThrottlerStorageService;
+  let redisClient: Redis;
 
   let businessSector1: BusinessSector;
   let businessSector2: BusinessSector;
@@ -56,8 +58,7 @@ describe('UsersCreation - GET /users/registration/compatible-profiles', () => {
       moduleFixture.get<BusinessSectorHelper>(BusinessSectorHelper);
     nudgesHelper = moduleFixture.get<NudgesHelper>(NudgesHelper);
     userFactory = moduleFixture.get<UserFactory>(UserFactory);
-    throttlerStorage =
-      moduleFixture.get<ThrottlerStorageService>(ThrottlerStorage);
+    redisClient = moduleFixture.get<Redis>(REDIS_CLIENT);
   });
 
   beforeAll(async () => {
@@ -110,7 +111,7 @@ describe('UsersCreation - GET /users/registration/compatible-profiles', () => {
 
   beforeEach(async () => {
     // Reset rate limiting between tests so the throttle quota applies per test, not per file
-    throttlerStorage.storage.clear();
+    await clearThrottlerStorage(redisClient);
     try {
       await databaseHelper.resetTestDB();
     } catch (error) {

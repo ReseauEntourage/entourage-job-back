@@ -15,6 +15,8 @@ import {
 import { ApiBody, ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
 import { SessionsService } from 'src/sessions/sessions.service';
+import { AccountThrottled } from 'src/throttler/account-throttle';
+import { LoginThrottleService } from 'src/throttler/login-throttle.service';
 import { User } from 'src/users/models';
 import { AuthService } from './auth.service';
 import {
@@ -39,7 +41,8 @@ export class AuthController {
   constructor(
     private readonly authService: AuthService,
     private readonly sessionService: SessionsService,
-    private readonly passwordPolicyService: PasswordPolicyService
+    private readonly passwordPolicyService: PasswordPolicyService,
+    private readonly loginThrottleService: LoginThrottleService
   ) {}
 
   @Public()
@@ -59,6 +62,7 @@ export class AuthController {
       },
     },
   })
+  @AccountThrottled()
   @Post('login')
   async login(@UserPayload('id') userId: string) {
     const loggedInUser = await this.authService.login(userId);
@@ -201,6 +205,9 @@ export class AuthController {
     if (!updatedUser) {
       throw new NotFoundException();
     }
+
+    // The user proved they own the mailbox: lift a login block at once
+    await this.loginThrottleService.unblockAccount(user.email);
 
     return updatedUser;
   }

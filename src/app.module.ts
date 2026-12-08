@@ -50,6 +50,7 @@ import { ReportsModule } from './reports/reports.module';
 import { ReportsAdminModule } from './reports-admin/reports-admin.module';
 import { RevisionsModule } from './revisions/revisions.module';
 import { SupportCampaignModule } from './support-campaign/support-campaign.module';
+import { createThrottlerOptions } from './throttler/throttler-options';
 import { UserProfileSharesModule } from './user-profile-shares/user-profile-shares.module';
 import { UserProfilesModule } from './user-profiles/user-profiles.module';
 import { UserSocialSituationsModule } from './user-social-situations/user-social-situations.module';
@@ -113,12 +114,11 @@ export function getSequelizeOptions(
     }),
     RedisModule, // Module Redis partagé ajouté avant les modules qui utilisent Redis
     SequelizeModule.forRoot(getSequelizeOptions()),
-    ThrottlerModule.forRoot([
-      {
-        ttl: 60000,
-        limit: 100,
-      },
-    ]),
+    ThrottlerModule.forRootAsync({
+      imports: [RedisModule],
+      inject: [REDIS_CLIENT],
+      useFactory: createThrottlerOptions,
+    }),
     BullModule.forRootAsync({
       imports: [RedisModule],
       inject: [REDIS_CLIENT],

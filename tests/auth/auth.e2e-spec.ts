@@ -1,9 +1,12 @@
 import { INestApplication } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
+import Redis from 'ioredis';
 import request from 'supertest';
 import { AuthController } from 'src/auth/auth.controller';
+import { CORS_OPTIONS } from 'src/cors.options';
 import { MailsService } from 'src/mails/mails.service';
 import { QueuesService } from 'src/queues/producers/queues.service';
+import { REDIS_CLIENT } from 'src/redis/redis.module';
 import { User } from 'src/users/models';
 import { UserRoles } from 'src/users/users.types';
 import { APIResponse } from 'src/utils/types';
@@ -11,6 +14,7 @@ import { CustomTestingModule } from 'tests/custom-testing.module';
 import { DatabaseHelper } from 'tests/database.helper';
 import { MailsServiceMock } from 'tests/mails/mails.service.mock';
 import { QueuesServiceMock } from 'tests/queues/queues.service.mock';
+import { clearThrottlerStorage } from 'tests/throttler.helper';
 import { UserFactory } from 'tests/users/user.factory';
 import { LoggedInUser, UsersHelper } from 'tests/users/users.helper';
 import { AuthHelper } from './auth.helper';
@@ -25,6 +29,7 @@ describe('Auth', () => {
   let authHelper: AuthHelper;
   let userFactory: UserFactory;
   let usersHelper: UsersHelper;
+  let redisClient: Redis;
 
   const route = '/auth';
 
@@ -39,6 +44,8 @@ describe('Auth', () => {
       .compile();
 
     app = moduleFixture.createNestApplication();
+    // Same CORS options as main.ts
+    app.enableCors(CORS_OPTIONS);
     await app.init();
     server = app.getHttpServer();
 
@@ -46,6 +53,7 @@ describe('Auth', () => {
     authHelper = moduleFixture.get<AuthHelper>(AuthHelper);
     usersHelper = moduleFixture.get<UsersHelper>(UsersHelper);
     userFactory = moduleFixture.get<UserFactory>(UserFactory);
+    redisClient = moduleFixture.get<Redis>(REDIS_CLIENT);
   });
 
   afterAll(async () => {
@@ -56,6 +64,7 @@ describe('Auth', () => {
 
   beforeEach(async () => {
     await databaseHelper.resetTestDB();
+    await clearThrottlerStorage(redisClient);
   });
 
   const invalidToken =
@@ -138,6 +147,86 @@ describe('Auth', () => {
           password,
         });
       expect(response.status).toBe(401);
+    });
+  });
+  describe('/login - Attempts limited per account', () => {
+    const password = 'Candidat123!';
+    let candidate: LoggedInUser;
+
+    const login = (email: string, pwd: string) =>
+      request(server).post(`${route}/login`).send({ email, password: pwd });
+
+    const exhaustAttempts = async (email: string) => {
+      for (let i = 0; i < 5; i++) {
+        const response = await login(email, 'wrongPassword123!');
+        expect(response.status).toBe(401);
+      }
+    };
+
+    beforeEach(async () => {
+      candidate = await usersHelper.createLoggedInUser({
+        role: UserRoles.CANDIDATE,
+        password,
+      });
+    });
+
+    it('Should return 429 on the 6th attempt, even with the right password', async () => {
+      await exhaustAttempts(candidate.user.email);
+
+      const response = await login(candidate.user.email, password);
+      expect(response.status).toBe(429);
+      expect(Number(response.headers['retry-after-account'])).toBe(15 * 60);
+    });
+    it('Should count the email whatever its case and spaces', async () => {
+      await exhaustAttempts(` ${candidate.user.email.toUpperCase()} `);
+
+      const response = await login(candidate.user.email, password);
+      expect(response.status).toBe(429);
+    });
+    it('Should answer the same way for an unknown email', async () => {
+      await exhaustAttempts('unknown-account@example.org');
+
+      const response = await login('unknown-account@example.org', password);
+      expect(response.status).toBe(429);
+      expect(Number(response.headers['retry-after-account'])).toBe(15 * 60);
+    });
+    it('Should still accept another account from the same IP', async () => {
+      const other = await usersHelper.createLoggedInUser({
+        role: UserRoles.COACH,
+        password,
+      });
+      await exhaustAttempts(candidate.user.email);
+
+      const response = await login(other.user.email, password);
+      expect(response.status).toBe(201);
+    });
+    it('Should not limit the other routes', async () => {
+      const response = await request(server).get(`${route}/password-policy`);
+      expect(response.status).toBe(200);
+      expect(response.headers['x-ratelimit-limit-account']).toBeUndefined();
+    });
+    it('Should lift the block after a successful password reset', async () => {
+      await exhaustAttempts(candidate.user.email);
+      expect((await login(candidate.user.email, password)).status).toBe(429);
+
+      const newPassword = 'une nouvelle phrase de passe';
+      const token = await authHelper.getResetToken(candidate.user.id);
+      const resetResponse = await request(server)
+        .post(`${route}/reset/${candidate.user.id}/${token}`)
+        .send({ newPassword, confirmPassword: newPassword });
+      expect(resetResponse.status).toBe(201);
+
+      const response = await login(candidate.user.email, newPassword);
+      expect(response.status).toBe(201);
+    });
+    it('Should expose Retry-After-account to the browser (CORS)', async () => {
+      const response = await login(candidate.user.email, password).set(
+        'Origin',
+        'https://www.entourage-pro.fr'
+      );
+      expect(response.headers['access-control-expose-headers']).toContain(
+        'Retry-After-account'
+      );
     });
   });
   describe('/logout - Logout', () => {

@@ -1,11 +1,12 @@
 import { INestApplication } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { Test, TestingModule } from '@nestjs/testing';
-import { ThrottlerStorage, ThrottlerStorageService } from '@nestjs/throttler';
+import Redis from 'ioredis';
 import request from 'supertest';
 import { encryptOtp } from 'src/auth/auth.utils';
 import { MailsService } from 'src/mails/mails.service';
 import { QueuesService } from 'src/queues/producers/queues.service';
+import { REDIS_CLIENT } from 'src/redis/redis.module';
 import { User } from 'src/users/models';
 import { UsersService } from 'src/users/users.service';
 import { UserRoles } from 'src/users/users.types';
@@ -15,6 +16,7 @@ import { DatabaseHelper } from 'tests/database.helper';
 import { MailsServiceMock } from 'tests/mails/mails.service.mock';
 import { OrganizationFactory } from 'tests/organizations/organization.factory';
 import { QueuesServiceMock } from 'tests/queues/queues.service.mock';
+import { clearThrottlerStorage } from 'tests/throttler.helper';
 import { UserFactory } from 'tests/users/user.factory';
 import { AuthHelper } from './auth.helper';
 
@@ -29,7 +31,7 @@ describe('Refered candidate account activation', () => {
   let usersService: UsersService;
   let jwtService: JwtService;
   let mailsService: MailsServiceMock;
-  let throttlerStorage: ThrottlerStorageService;
+  let redisClient: Redis;
   let authHelper: AuthHelper;
 
   const route = '/auth';
@@ -90,8 +92,7 @@ describe('Refered candidate account activation', () => {
     usersService = moduleFixture.get<UsersService>(UsersService);
     jwtService = moduleFixture.get<JwtService>(JwtService, { strict: false });
     mailsService = moduleFixture.get<MailsServiceMock>(MailsService);
-    throttlerStorage =
-      moduleFixture.get<ThrottlerStorageService>(ThrottlerStorage);
+    redisClient = moduleFixture.get<Redis>(REDIS_CLIENT);
     authHelper = moduleFixture.get<AuthHelper>(AuthHelper);
   });
 
@@ -103,7 +104,7 @@ describe('Refered candidate account activation', () => {
 
   beforeEach(async () => {
     await databaseHelper.resetTestDB();
-    throttlerStorage.storage.clear();
+    await clearThrottlerStorage(redisClient);
     jest.restoreAllMocks();
   });
 
