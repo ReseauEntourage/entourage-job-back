@@ -45,7 +45,11 @@ import { PublicCVsModule } from './public-cv/public-cvs.module';
 import { QueuesBoardModule } from './queues/producers/queues-board.module';
 import { ReadDocumentsModule } from './read-documents/read-documents.module';
 import { RecruitementAlertsModule } from './recruitement-alerts/recruitement-alerts.module';
-import { RedisModule, REDIS_CLIENT } from './redis/redis.module';
+import {
+  RedisModule,
+  REDIS_CLIENT,
+  THROTTLER_REDIS_CLIENT,
+} from './redis/redis.module';
 import { ReportsModule } from './reports/reports.module';
 import { ReportsAdminModule } from './reports-admin/reports-admin.module';
 import { RevisionsModule } from './revisions/revisions.module';
@@ -116,7 +120,7 @@ export function getSequelizeOptions(
     SequelizeModule.forRoot(getSequelizeOptions()),
     ThrottlerModule.forRootAsync({
       imports: [RedisModule],
-      inject: [REDIS_CLIENT],
+      inject: [THROTTLER_REDIS_CLIENT],
       useFactory: createThrottlerOptions,
     }),
     BullModule.forRootAsync({

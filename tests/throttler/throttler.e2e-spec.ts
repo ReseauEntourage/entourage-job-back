@@ -95,8 +95,21 @@ describe('Throttler', () => {
     });
 
     it('writes the keys that a reset deletes (library key format)', async () => {
+      // The keys are read from the library's own call, not from the mock
+      const callSpy = jest.spyOn(redis, 'call');
       await incrementAccount(storage);
       const [hitsKey, blockedKey] = accountThrottleRedisKeys(EMAIL);
+      expect(callSpy).toHaveBeenCalledWith(
+        'eval',
+        expect.any(String),
+        2,
+        hitsKey,
+        blockedKey,
+        ACCOUNT_THROTTLER_NAME,
+        ACCOUNT_THROTTLE_TTL_MS,
+        ACCOUNT_THROTTLE_LIMIT,
+        ACCOUNT_THROTTLE_BLOCK_DURATION_MS
+      );
       expect(hitsKey).toBe(
         `{login-account-${accountTracker(EMAIL)}:account}:hits`
       );
@@ -139,6 +152,21 @@ describe('Throttler', () => {
       expect(warnSpy).toHaveBeenCalledWith(
         expect.stringContaining('request not throttled')
       );
+    });
+
+    it('lets the request through when Redis does not answer', async () => {
+      jest
+        .spyOn(redis, 'call')
+        .mockReturnValue(new Promise(() => undefined) as never);
+      const slowStorage = new FailOpenThrottlerStorage(
+        new ThrottlerStorageRedisService(redis),
+        50
+      );
+
+      const record = await incrementAccount(slowStorage);
+
+      expect(record.isBlocked).toBe(false);
+      expect(incrementSpy).toHaveBeenCalledWith('throttler.storage_error', 1);
     });
   });
 });

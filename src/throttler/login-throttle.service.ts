@@ -1,13 +1,13 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import Redis from 'ioredis';
-import { REDIS_CLIENT } from 'src/redis/redis.constants';
+import { THROTTLER_REDIS_CLIENT } from 'src/redis/redis.constants';
 import { accountThrottleRedisKeys } from './account-throttle';
 
 @Injectable()
 export class LoginThrottleService {
   private readonly logger = new Logger(LoginThrottleService.name);
 
-  constructor(@Inject(REDIS_CLIENT) private readonly redis: Redis) {}
+  constructor(@Inject(THROTTLER_REDIS_CLIENT) private readonly redis: Redis) {}
 
   /**
    * Lifts the login block of an account after a successful password reset.

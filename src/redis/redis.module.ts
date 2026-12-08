@@ -3,9 +3,9 @@ import { ConfigModule } from '@nestjs/config';
 import Redis from 'ioredis';
 import { getRedisOptions } from '../app.module';
 
-import { REDIS_CLIENT } from './redis.constants';
+import { REDIS_CLIENT, THROTTLER_REDIS_CLIENT } from './redis.constants';
 
-export { REDIS_CLIENT };
+export { REDIS_CLIENT, THROTTLER_REDIS_CLIENT };
 export const REDIS_OPTIONS = 'REDIS_OPTIONS';
 
 export const createRedisClient = () => {
@@ -56,6 +56,34 @@ export const createRedisClient = () => {
   return client;
 };
 
+/**
+ * Dedicated client of the throttler, which runs on every request. The shared
+ * client waits for Redis forever (maxRetriesPerRequest: null, offline queue,
+ * needed by BullMQ): used by the global guard, a Redis outage would hang the
+ * whole API. This one fails fast, so the storage lets requests through.
+ */
+export const createThrottlerRedisClient = () => {
+  const options = getRedisOptions();
+
+  const client = new Redis({
+    port: options.port,
+    host: options.host,
+    password: options.password,
+    tls: options.tls,
+    enableReadyCheck: false,
+    enableOfflineQueue: false,
+    maxRetriesPerRequest: 1,
+    commandTimeout: 500,
+    connectTimeout: 2000,
+  });
+
+  client.on('error', (err) => {
+    console.error('Throttler Redis connection error:', err);
+  });
+
+  return client;
+};
+
 // Fournisseur pour les options Redis
 const redisOptionsProvider = {
   provide: REDIS_OPTIONS,
@@ -75,10 +103,27 @@ const redisClientProvider = {
   useFactory: () => createRedisClient(),
 };
 
+// Fournisseur pour le client Redis du throttler (le client partagé en test)
+const throttlerRedisClientProvider = {
+  provide: THROTTLER_REDIS_CLIENT,
+  inject: [REDIS_CLIENT],
+  useFactory: (sharedClient: Redis) => {
+    const ENV = `${process.env.NODE_ENV}`;
+    if (ENV === 'dev-test' || ENV === 'test') {
+      return sharedClient;
+    }
+    return createThrottlerRedisClient();
+  },
+};
+
 @Global()
 @Module({
   imports: [ConfigModule],
-  providers: [redisOptionsProvider, redisClientProvider],
-  exports: [REDIS_OPTIONS, REDIS_CLIENT],
+  providers: [
+    redisOptionsProvider,
+    redisClientProvider,
+    throttlerRedisClientProvider,
+  ],
+  exports: [REDIS_OPTIONS, REDIS_CLIENT, THROTTLER_REDIS_CLIENT],
 })
 export class RedisModule {}
