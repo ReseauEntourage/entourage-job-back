@@ -34,6 +34,7 @@ import { RevisionsModule } from 'src/revisions/revisions.module';
 import { SkillsModule } from 'src/skills/skills.module';
 import { SupportCampaignModule } from 'src/support-campaign/support-campaign.module';
 import { createThrottlerOptions } from 'src/throttler/throttler-options';
+import { ThrottlerRedisModule } from 'src/throttler/throttler-redis.module';
 import { UserProfilesModule } from 'src/user-profiles/user-profiles.module';
 import { UserSocialSituationsModule } from 'src/user-social-situations/user-social-situations.module';
 import { UsersByIdModule } from 'src/users/users-by-id.module';
@@ -72,8 +73,9 @@ import { UsersTestingModule } from './users/users-testing.module';
     }),
     RedisModule,
     SequelizeModule.forRoot(getSequelizeOptions()),
+    ThrottlerRedisModule,
     ThrottlerModule.forRootAsync({
-      imports: [RedisModule],
+      imports: [ThrottlerRedisModule],
       inject: [THROTTLER_REDIS_CLIENT],
       useFactory: createThrottlerOptions,
     }),

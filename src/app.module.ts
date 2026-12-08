@@ -45,16 +45,14 @@ import { PublicCVsModule } from './public-cv/public-cvs.module';
 import { QueuesBoardModule } from './queues/producers/queues-board.module';
 import { ReadDocumentsModule } from './read-documents/read-documents.module';
 import { RecruitementAlertsModule } from './recruitement-alerts/recruitement-alerts.module';
-import {
-  RedisModule,
-  REDIS_CLIENT,
-  THROTTLER_REDIS_CLIENT,
-} from './redis/redis.module';
+import { THROTTLER_REDIS_CLIENT } from './redis/redis.constants';
+import { RedisModule, REDIS_CLIENT } from './redis/redis.module';
 import { ReportsModule } from './reports/reports.module';
 import { ReportsAdminModule } from './reports-admin/reports-admin.module';
 import { RevisionsModule } from './revisions/revisions.module';
 import { SupportCampaignModule } from './support-campaign/support-campaign.module';
 import { createThrottlerOptions } from './throttler/throttler-options';
+import { ThrottlerRedisModule } from './throttler/throttler-redis.module';
 import { UserProfileSharesModule } from './user-profile-shares/user-profile-shares.module';
 import { UserProfilesModule } from './user-profiles/user-profiles.module';
 import { UserSocialSituationsModule } from './user-social-situations/user-social-situations.module';
@@ -118,8 +116,9 @@ export function getSequelizeOptions(
     }),
     RedisModule, // Module Redis partagé ajouté avant les modules qui utilisent Redis
     SequelizeModule.forRoot(getSequelizeOptions()),
+    ThrottlerRedisModule,
     ThrottlerModule.forRootAsync({
-      imports: [RedisModule],
+      imports: [ThrottlerRedisModule],
       inject: [THROTTLER_REDIS_CLIENT],
       useFactory: createThrottlerOptions,
     }),
