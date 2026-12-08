@@ -9,6 +9,7 @@ import { QueuesService } from 'src/queues/producers/queues.service';
 import { User } from 'src/users/models';
 import { UsersService } from 'src/users/users.service';
 import { UserRoles } from 'src/users/users.types';
+import { BREACHED_TEST_PASSWORD } from 'tests/auth/pwned-passwords.client.mock';
 import { CustomTestingModule } from 'tests/custom-testing.module';
 import { DatabaseHelper } from 'tests/database.helper';
 import { MailsServiceMock } from 'tests/mails/mails.service.mock';
@@ -160,7 +161,13 @@ describe('Refered candidate account activation', () => {
       const { candidate } = await createReferedCandidate();
       const sessionToken = await getAutologinSession(candidate.id);
 
-      for (const weak of ['a', 'abcdefgh']) {
+      for (const weak of [
+        'a',
+        'abcdefgh',
+        'Abcdef1!xyz',
+        'ensemble on ouvre des portes',
+        BREACHED_TEST_PASSWORD,
+      ]) {
         const byToken = await request(server)
           .post(`${route}/finalize-account`)
           .send({ token: validToken(candidate.id), password: weak });

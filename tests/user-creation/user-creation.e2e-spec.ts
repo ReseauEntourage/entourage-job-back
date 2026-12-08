@@ -21,6 +21,7 @@ import { OnboardingStatus, UserRoles } from 'src/users/users.types';
 import { UsersCreationController } from 'src/users-creation/users-creation.controller';
 import { getZoneNameFromDepartment } from 'src/utils/misc';
 import { APIResponse } from 'src/utils/types';
+import { BREACHED_TEST_PASSWORD } from 'tests/auth/pwned-passwords.client.mock';
 import { BusinessSectorHelper } from 'tests/business-sectors/business-sector.helper';
 import { CustomTestingModule } from 'tests/custom-testing.module';
 import { DatabaseHelper } from 'tests/database.helper';
@@ -449,6 +450,45 @@ describe('UserCreation', () => {
     });
   });
   describe('POST /registration - Create user through registration', () => {
+    it.each([
+      ['Abcdef1!xyz', 'PASSWORD_TOO_SHORT'],
+      ['ensemble on ouvre des portes', 'PASSWORD_IS_EXAMPLE'],
+      [BREACHED_TEST_PASSWORD, 'PASSWORD_BREACHED'],
+    ])(
+      'Should return 400 and create no account if the password is refused (%s)',
+      async (password, expectedError) => {
+        const addToWorkQueueSpy = jest.spyOn(
+          QueuesServiceMock.prototype,
+          'addToWorkQueue'
+        );
+        addToWorkQueueSpy.mockClear();
+        const user = await userFactory.create(
+          { role: UserRoles.CANDIDATE },
+          {},
+          false
+        );
+
+        const response = await request(server)
+          .post(`${route}/registration`)
+          .send({
+            firstName: user.firstName,
+            lastName: user.lastName,
+            email: user.email,
+            phone: user.phone,
+            role: user.role,
+            gender: user.gender,
+            department: 'Paris (75)' as Department,
+            password,
+            workingRight: CandidateYesNoNSPP.YES,
+            birthDate: '1996-24-04',
+          });
+
+        expect(response.status).toBe(400);
+        expect(response.body.message).toBe(expectedError);
+        expect(await usersService.findOneByMail(user.email)).toBeNull();
+        expect(addToWorkQueueSpy).not.toHaveBeenCalled();
+      }
+    );
     it('Should return 200 and a created candidate if valid candidate data', async () => {
       const user = await userFactory.create(
         { role: UserRoles.CANDIDATE },

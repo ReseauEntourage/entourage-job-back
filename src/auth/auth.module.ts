@@ -14,6 +14,7 @@ import { AuthController } from './auth.controller';
 import { AuthService } from './auth.service';
 import { JwtStrategy, LocalStrategy } from './guards';
 import { AutologinToken } from './models/autologin-token.model';
+import { PasswordPolicyModule } from './password-policy/password-policy.module';
 
 @Module({
   imports: [
@@ -30,6 +31,7 @@ import { AutologinToken } from './models/autologin-token.model';
     SessionsModule,
     forwardRef(() => QueuesModule),
     ProfileGenerationModule,
+    PasswordPolicyModule,
   ],
   controllers: [AuthController],
   providers: [AuthService, SessionsService, LocalStrategy, JwtStrategy],

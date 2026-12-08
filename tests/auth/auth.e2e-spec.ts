@@ -14,6 +14,7 @@ import { QueuesServiceMock } from 'tests/queues/queues.service.mock';
 import { UserFactory } from 'tests/users/user.factory';
 import { LoggedInUser, UsersHelper } from 'tests/users/users.helper';
 import { AuthHelper } from './auth.helper';
+import { BREACHED_TEST_PASSWORD } from './pwned-passwords.client.mock';
 
 describe('Auth', () => {
   let app: INestApplication;
@@ -257,17 +258,41 @@ describe('Auth', () => {
 
         expect(response.status).toBe(400);
       });
-      it("Should return 400, if password doesn't contain uppercase and lowercase letters, numbers & special characters password", async () => {
+      it.each([
+        ['Abcdef1!xyz', 'PASSWORD_TOO_SHORT'],
+        ['  Ensemble  on ouvre des Portes ', 'PASSWORD_IS_EXAMPLE'],
+        [BREACHED_TEST_PASSWORD, 'PASSWORD_BREACHED'],
+      ])(
+        'Should return 400 with the reason and keep the password, if %p is refused',
+        async (newPassword, message) => {
+          const token = await authHelper.getResetToken(candidate.id);
+          const response: APIResponse<AuthController['resetPassword']> =
+            await request(server)
+              .post(`${route}/reset/${candidate.id}/${token}`)
+              .send({ newPassword, confirmPassword: newPassword });
+
+          expect(response.status).toBe(400);
+          expect(response.body.message).toBe(message);
+          // The link was not consumed: the password did not change
+          const check = await request(server).get(
+            `${route}/reset/${candidate.id}/${token}`
+          );
+          expect(check.status).toBe(200);
+        }
+      );
+      it('Should accept a passphrase without uppercase, digit nor special character', async () => {
         const token = await authHelper.getResetToken(candidate.id);
+        const newPassword = "mon chat aime le soleil d'hiver";
         const response: APIResponse<AuthController['resetPassword']> =
           await request(server)
             .post(`${route}/reset/${candidate.id}/${token}`)
-            .send({
-              newPassword: 'newPassword',
-              confirmPassword: 'newPassword',
-            });
+            .send({ newPassword, confirmPassword: newPassword });
+        expect(response.status).toBe(201);
 
-        expect(response.status).toBe(400);
+        const login = await request(server)
+          .post(`${route}/login`)
+          .send({ email: candidate.email, password: newPassword });
+        expect(login.status).toBe(201);
       });
       it('Should return 400, if invalid user id', async () => {
         const invalidUserId = '1111-invalid-99999';
@@ -293,6 +318,21 @@ describe('Auth', () => {
             });
         expect(response.status).toBe(401);
       });
+    });
+  });
+  describe('/password-policy - Password policy', () => {
+    it('Should return 200 and the rule in force, without being logged in', async () => {
+      const response: APIResponse<AuthController['getPasswordPolicy']> =
+        await request(server).get(`${route}/password-policy`);
+      expect(response.status).toBe(200);
+      expect(response.body).toStrictEqual({
+        minLength: 12,
+        maxLength: 128,
+        requiredCharacterTypes: [],
+        rejectsBreachedPasswords: true,
+        examplePassphrase: 'ensemble on ouvre des portes',
+      });
+      expect(response.headers['cache-control']).toBe('public, max-age=300');
     });
   });
   describe('/autologin - Autologin', () => {

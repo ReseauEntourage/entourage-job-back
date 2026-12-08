@@ -3,6 +3,7 @@ import {
   Body,
   Controller,
   Get,
+  Header,
   NotFoundException,
   Param,
   ParseUUIDPipe,
@@ -11,9 +12,8 @@ import {
   UnauthorizedException,
   UseGuards,
 } from '@nestjs/common';
-import { ApiBody, ApiTags } from '@nestjs/swagger';
+import { ApiBody, ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
-import { passwordStrength } from 'check-password-strength';
 import { SessionsService } from 'src/sessions/sessions.service';
 import { User } from 'src/users/models';
 import { AuthService } from './auth.service';
@@ -28,6 +28,9 @@ import {
   Public,
   UserPayload,
 } from './guards';
+import { PasswordPolicyService } from './password-policy/password-policy.service';
+import type { PasswordPolicy } from './password-policy/password-policy.types';
+import { PasswordPolicyError } from './password-policy/password-policy.types';
 
 @ApiTags('Auth')
 @Throttle({ default: { limit: 10, ttl: 60000 } })
@@ -35,7 +38,8 @@ import {
 export class AuthController {
   constructor(
     private readonly authService: AuthService,
-    private readonly sessionService: SessionsService
+    private readonly sessionService: SessionsService,
+    private readonly passwordPolicyService: PasswordPolicyService
   ) {}
 
   @Public()
@@ -60,6 +64,44 @@ export class AuthController {
     const loggedInUser = await this.authService.login(userId);
     await this.sessionService.createOrUpdateSession(userId);
     return loggedInUser;
+  }
+
+  /**
+   * The password rule in force, read by the front for its immediate checks
+   * and its criteria. The API stays the only judge: every route that sets a
+   * password answers 400 with one of the PASSWORD_* codes on refusal.
+   */
+  @Throttle({ default: { limit: 60, ttl: 60000 } })
+  @Public()
+  @Header('Cache-Control', 'public, max-age=300')
+  @ApiOperation({
+    summary: 'Password rule in force',
+    description: `Routes that set a password (reset, finalize-account, PUT /users/me/password, POST /users/registration) answer 400 with one of these messages on refusal: ${Object.values(
+      PasswordPolicyError
+    ).join(', ')}.`,
+  })
+  @ApiOkResponse({
+    schema: {
+      type: 'object',
+      properties: {
+        minLength: { type: 'number', example: 12 },
+        maxLength: { type: 'number', example: 128 },
+        requiredCharacterTypes: {
+          type: 'array',
+          items: { type: 'string' },
+          example: [],
+        },
+        rejectsBreachedPasswords: { type: 'boolean', example: true },
+        examplePassphrase: {
+          type: 'string',
+          example: 'ensemble on ouvre des portes',
+        },
+      },
+    },
+  })
+  @Get('password-policy')
+  getPasswordPolicy(): PasswordPolicy {
+    return this.passwordPolicyService.getPolicy();
   }
 
   @AllowWithoutPassword()
@@ -141,9 +183,7 @@ export class AuthController {
       throw new UnauthorizedException();
     }
 
-    if (passwordStrength(newPassword).id < 2) {
-      throw new BadRequestException();
-    }
+    await this.passwordPolicyService.assertValidNewPassword(newPassword);
 
     if (newPassword !== confirmPassword) {
       throw new BadRequestException();
@@ -280,10 +320,8 @@ export class AuthController {
     @Body('password') password?: string,
     @UserPayload('id') sessionUserId?: string
   ): Promise<string> {
-    // Same strength policy as password reset and password change.
-    if (!password || passwordStrength(password).id < 2) {
-      throw new BadRequestException();
-    }
+    // Same password policy as password reset, change and registration.
+    await this.passwordPolicyService.assertValidNewPassword(password);
 
     const user = token
       ? await this.findUserFromActivationToken(token)
