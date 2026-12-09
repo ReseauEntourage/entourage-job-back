@@ -87,6 +87,12 @@ export function getSequelizeOptions(
     synchronize: false,
     logging: false,
     pool,
+    // Outside production, Postgres' JIT compilation costs far more than it saves on the
+    // wide user reads (tens of ms per query on a test database): turn it off for every
+    // session of the pool. Production keeps the server's own setting.
+    ...(ENV !== 'production'
+      ? { dialectOptions: { options: '-c jit=off' } }
+      : {}),
   };
 }
 
