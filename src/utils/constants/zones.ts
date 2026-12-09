@@ -118,9 +118,9 @@ export const Zones: { [key in ZoneName]: Zone } = {
     suffix: ZoneSuffix.LILLE,
     staffContact: {
       candidate: {
-        name: 'Julien',
+        name: 'Laure',
         get img() {
-          return `${getImageBasePath()}staff-pictures/julien.png`;
+          return `${getImageBasePath()}staff-pictures/laure.jpg`;
         },
         get email() {
           return process.env.STAFF_CONTACT_CANDIDATE_EMAIL_LILLE;
@@ -133,9 +133,9 @@ export const Zones: { [key in ZoneName]: Zone } = {
         },
       },
       coach: {
-        name: 'Julien',
+        name: 'Laure',
         get img() {
-          return `${getImageBasePath()}staff-pictures/julien.png`;
+          return `${getImageBasePath()}staff-pictures/laure.jpg`;
         },
         get email() {
           return process.env.STAFF_CONTACT_COACH_EMAIL_LILLE;
