@@ -1,8 +1,9 @@
 import { Test, TestingModule } from '@nestjs/testing';
+import { VonageService } from 'src/external-services/vonage/vonage.service';
 import { QueuesMetricsRecorderService } from 'src/queues/consumers/queues-metrics-recorder.service';
 import { WorkerModule } from 'src/worker.module';
 
-// The Vonage SDK is published as ESM only; no SMS is sent here.
+// The Vonage SDK is published as ESM only: it is never loaded here.
 jest.mock('@vonage/server-sdk', () => ({ Vonage: jest.fn() }));
 jest.mock('@vonage/messages', () => ({ Channels: { SMS: 'sms' } }));
 
@@ -21,6 +22,9 @@ describe('WorkerModule', () => {
     })
       // Needs real BullMQ queues and Redis, both mocked in the tests
       .overrideProvider(QueuesMetricsRecorderService)
+      .useValue({})
+      // Throws without VONAGE_API_KEY / VONAGE_API_SECRET, unset in the CI
+      .overrideProvider(VonageService)
       .useValue({})
       // BullMQ is mocked in the tests and registers no queue: only the queues
       // are stubbed, any other missing dependency still fails the test.
