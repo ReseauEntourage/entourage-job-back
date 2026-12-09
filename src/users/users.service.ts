@@ -686,6 +686,26 @@ export class UsersService {
   }
 
   async update(id: string, updateUserDto: UpdateUserDto): Promise<User> {
+    await this.updateWithoutReload(id, updateUserDto);
+
+    const updatedUser = await this.findOneWithRelations(id);
+
+    if (!updatedUser) {
+      return null;
+    }
+
+    return updatedUser;
+  }
+
+  /**
+   * Same writes, hooks and onboarding transition as `update`, without reading
+   * the full user back: for the callers that do not use the result (last
+   * connection, OTP, LinkedIn, e-learning).
+   */
+  async updateWithoutReload(
+    id: string,
+    updateUserDto: UpdateUserDto
+  ): Promise<void> {
     // The transition to a completed onboarding is written on its own, by a
     // conditional update (see `completeOnboarding`), so that only one caller
     // ever observes it. It comes last: the completion job reads the user, so
@@ -711,14 +731,6 @@ export class UsersService {
     if (isCompletingOnboarding) {
       await this.completeOnboarding(id);
     }
-
-    const updatedUser = await this.findOneWithRelations(id);
-
-    if (!updatedUser) {
-      return null;
-    }
-
-    return updatedUser;
   }
 
   /**

@@ -87,7 +87,9 @@ export class AuthService {
       expiresIn: expiration as JwtSignOptions['expiresIn'],
     });
 
-    await this.usersService.update(id, { lastConnection: new Date() });
+    await this.usersService.updateWithoutReload(id, {
+      lastConnection: new Date(),
+    });
 
     return { token };
   }
@@ -268,7 +270,7 @@ export class AuthService {
     const plainOtp = Math.floor(100000 + Math.random() * 900000).toString();
     const { hash, salt } = encryptOtp(plainOtp);
     const expiresAt = new Date(Date.now() + 15 * 60 * 1000);
-    await this.usersService.update(user.id, {
+    await this.usersService.updateWithoutReload(user.id, {
       otpCode: hash,
       otpSalt: salt,
       otpExpiresAt: expiresAt,

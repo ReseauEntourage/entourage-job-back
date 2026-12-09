@@ -57,7 +57,7 @@ describe('LinkedIn', () => {
 
   const build = () => {
     const usersService = {
-      update: jest.fn().mockResolvedValue(undefined),
+      updateWithoutReload: jest.fn().mockResolvedValue(undefined),
       findOneWithAttributes: jest.fn(),
     };
     const userProfilesService = {
@@ -178,18 +178,26 @@ describe('LinkedIn', () => {
       });
       await service.unlinkAccount('user-1');
 
-      expect(usersService.update).toHaveBeenNthCalledWith(1, 'user-1', {
-        linkedinId: 'li',
-        linkedinAccessToken: 'a',
-        linkedinRefreshToken: null,
-        linkedinTokenExpiresAt: expiresAt,
-      });
-      expect(usersService.update).toHaveBeenNthCalledWith(2, 'user-1', {
-        linkedinId: null,
-        linkedinAccessToken: null,
-        linkedinRefreshToken: null,
-        linkedinTokenExpiresAt: null,
-      });
+      expect(usersService.updateWithoutReload).toHaveBeenNthCalledWith(
+        1,
+        'user-1',
+        {
+          linkedinId: 'li',
+          linkedinAccessToken: 'a',
+          linkedinRefreshToken: null,
+          linkedinTokenExpiresAt: expiresAt,
+        }
+      );
+      expect(usersService.updateWithoutReload).toHaveBeenNthCalledWith(
+        2,
+        'user-1',
+        {
+          linkedinId: null,
+          linkedinAccessToken: null,
+          linkedinRefreshToken: null,
+          linkedinTokenExpiresAt: null,
+        }
+      );
     });
 
     describe('shareProfile', () => {
