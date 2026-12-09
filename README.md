@@ -328,7 +328,7 @@ ISC — voir [LICENSE](LICENSE).
 
 ## Worktrees Orca : ports et bases isolés
 
-À la création d'un worktree, `orca.yaml` lance [scripts/orca-worktree-env.sh](scripts/orca-worktree-env.sh), qui attribue un **slot** (1–99) au worktree, enregistré dans `~/.entourage-orca-port-slots`. Le registre est partagé avec `entourage-job-front` via [scripts/orca-slots.sh](scripts/orca-slots.sh), un fichier identique dans les deux repos : même clé = même slot, donc le front pointe vers le bon back. La clé est la branche ; les worktrees préparés par `entourage-specs` (`tools/orca-setup.sh`) passent `ORCA_PORT_KEY=specs:<nom du worktree>`. Le script écrit dans `.env` :
+À la création d'un worktree, `orca.yaml` lance [scripts/orca-worktree-env.sh](scripts/orca-worktree-env.sh), qui attribue un **slot** (1–99) au worktree, enregistré dans `~/.entourage-orca-port-slots`. Le registre est partagé avec `entourage-job-front` et `entourage-assistant-api` via [scripts/orca-slots.sh](scripts/orca-slots.sh), un fichier identique dans les trois repos (à modifier dans les trois) : même clé = même slot, donc le front et l'assistant pointent vers le bon back. La clé est la branche ; les worktrees préparés par `entourage-specs` (`tools/orca-setup.sh`) passent `ORCA_PORT_KEY=specs:<nom du worktree>`. Le script écrit dans `.env` :
 
 - `PORT` (API) = 5000+slot, `WORKER_PORT` = 5100+slot, `FRONT_URL` / `LINKEDIN_REDIRECT_URI` → front en 4000+slot ;
 - `COMPOSE_PROJECT_NAME` + `CONTAINER_PREFIX` : chaque worktree a sa propre stack Docker (conteneurs, réseau, volumes → **base de données dédiée**, y compris `db-test`), y compris quand `docker compose` est lancé depuis un lien symbolique ;
