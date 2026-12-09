@@ -143,7 +143,7 @@ export async function createAfterHook(
     );
     currentVersion = _.omit(currentVersion, exclude);
 
-    let document = currentVersion;
+    const document = currentVersion;
 
     // Build revision
     const query = {
@@ -162,10 +162,11 @@ export async function createAfterHook(
       // Save revision
       const objectRevision = await revision.save();
 
-      // Loop diffs and create a revision-diff for each
-      await Promise.all(
+      // One change per diff, written in a single statement. revisionId is set on
+      // each row: no association call is needed afterwards.
+      await RevisionChange.bulkCreate(
         delta.map(
-          async (
+          (
             difference: Diff<
               Partial<HistorizedModel>,
               Partial<HistorizedModel>
@@ -177,21 +178,16 @@ export async function createAfterHook(
             const o = diffToString(difference.lhs);
             const n = diffToString(difference.rhs);
 
-            document = difference as Partial<HistorizedModel>;
-
             const dmp = new diff_match_patch();
 
             const diff = o || n ? dmp.diff_main(o, n) : [];
 
-            const d = RevisionChange.build({
+            return {
               path: difference.path[0],
-              document,
+              document: difference as Partial<HistorizedModel>,
               diff,
               revisionId: objectRevision.id,
-            });
-
-            const savedD = await d.save();
-            return objectRevision.$add(`revisionsChanges`, savedD);
+            };
           }
         )
       );
