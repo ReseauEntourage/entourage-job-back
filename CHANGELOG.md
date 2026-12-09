@@ -1,5 +1,13 @@
 # Changelog
 
+## [2.39.0](https://github.com/ReseauEntourage/entourage-job-back/compare/v2.38.0...v2.39.0) (2026-12-09)
+
+
+### Features
+
+* **auth:** enforce the new password policy and per-account login limit ([#712](https://github.com/ReseauEntourage/entourage-job-back/issues/712)) ([87d8746](https://github.com/ReseauEntourage/entourage-job-back/commit/87d8746e2171535db59b3e2f515195d12a793f04))
+* **zones:** make Laure the NORD candidate and coach referent ([#713](https://github.com/ReseauEntourage/entourage-job-back/issues/713)) ([147780c](https://github.com/ReseauEntourage/entourage-job-back/commit/147780caef40aed9af9f5cc535972be51f3ef377))
+
 ## [2.38.0](https://github.com/ReseauEntourage/entourage-job-back/compare/v2.37.0...v2.38.0) (2026-12-07)
 
 
