@@ -2,17 +2,19 @@ import { randomBytes, randomUUID } from 'crypto';
 import { INestApplication } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { Test, TestingModule } from '@nestjs/testing';
-import { ThrottlerStorage, ThrottlerStorageService } from '@nestjs/throttler';
+import Redis from 'ioredis';
 import request from 'supertest';
 import { encryptOtp } from 'src/auth/auth.utils';
 import { MailsService } from 'src/mails/mails.service';
 import { QueuesService } from 'src/queues/producers/queues.service';
+import { REDIS_CLIENT } from 'src/redis/redis.constants';
 import { UsersService } from 'src/users/users.service';
 import { UserRoles } from 'src/users/users.types';
 import { CustomTestingModule } from 'tests/custom-testing.module';
 import { DatabaseHelper } from 'tests/database.helper';
 import { MailsServiceMock } from 'tests/mails/mails.service.mock';
 import { QueuesServiceMock } from 'tests/queues/queues.service.mock';
+import { clearThrottlerStorage } from 'tests/throttler.helper';
 import { UserFactory } from 'tests/users/user.factory';
 
 // Email verification endpoints of /auth: verify-email, send-verify-email and verify-otp.
@@ -26,7 +28,7 @@ describe('Auth - email verification', () => {
   let userFactory: UserFactory;
   let usersService: UsersService;
   let jwtService: JwtService;
-  let throttlerStorage: ThrottlerStorageService;
+  let redisClient: Redis;
 
   const route = '/auth';
   const sign = (userId: string, expiresIn: number) =>
@@ -64,7 +66,7 @@ describe('Auth - email verification', () => {
     userFactory = moduleFixture.get(UserFactory);
     usersService = moduleFixture.get(UsersService);
     jwtService = moduleFixture.get(JwtService, { strict: false });
-    throttlerStorage = moduleFixture.get(ThrottlerStorage);
+    redisClient = moduleFixture.get<Redis>(REDIS_CLIENT);
   });
 
   afterAll(async () => {
@@ -75,14 +77,7 @@ describe('Auth - email verification', () => {
 
   beforeEach(async () => {
     await databaseHelper.resetTestDB();
-    // Also cancel the pending expiry timers: once the storage is cleared, a stale timer would
-    // fire on a missing entry and crash a later test
-    throttlerStorage.storage.clear();
-    const { timeoutIds } = throttlerStorage as unknown as {
-      timeoutIds: Map<string, NodeJS.Timeout[]>;
-    };
-    timeoutIds.forEach((ids) => ids.forEach(clearTimeout));
-    timeoutIds.clear();
+    await clearThrottlerStorage(redisClient);
     jest.restoreAllMocks();
   });
 

@@ -2,18 +2,20 @@ import { randomUUID } from 'crypto';
 import { INestApplication } from '@nestjs/common';
 import { getModelToken } from '@nestjs/sequelize';
 import { Test, TestingModule } from '@nestjs/testing';
-import { ThrottlerStorage, ThrottlerStorageService } from '@nestjs/throttler';
+import Redis from 'ioredis';
 import { UniqueConstraintError } from 'sequelize';
 import request from 'supertest';
 import { ElearningService } from 'src/elearning/elearning.service';
 import { ElearningCompletion } from 'src/elearning/models/elearning-completion.model';
 import { MailsService } from 'src/mails/mails.service';
 import { QueuesService } from 'src/queues/producers/queues.service';
+import { REDIS_CLIENT } from 'src/redis/redis.constants';
 import { UserRoles } from 'src/users/users.types';
 import { CustomTestingModule } from 'tests/custom-testing.module';
 import { DatabaseHelper } from 'tests/database.helper';
 import { MailsServiceMock } from 'tests/mails/mails.service.mock';
 import { QueuesServiceMock } from 'tests/queues/queues.service.mock';
+import { clearThrottlerStorage } from 'tests/throttler.helper';
 import { LoggedInUser, UsersHelper } from 'tests/users/users.helper';
 import { ElearningUnitFactory } from './elearning-unit.factory';
 
@@ -26,7 +28,7 @@ describe('Elearning - extras', () => {
   let databaseHelper: DatabaseHelper;
   let usersHelper: UsersHelper;
   let elearningUnitFactory: ElearningUnitFactory;
-  let throttlerStorage: ThrottlerStorageService;
+  let redisClient: Redis;
   let elearningService: ElearningService;
   let completionModel: typeof ElearningCompletion;
 
@@ -47,7 +49,7 @@ describe('Elearning - extras', () => {
     databaseHelper = moduleFixture.get(DatabaseHelper);
     usersHelper = moduleFixture.get(UsersHelper);
     elearningUnitFactory = moduleFixture.get(ElearningUnitFactory);
-    throttlerStorage = moduleFixture.get(ThrottlerStorage);
+    redisClient = moduleFixture.get<Redis>(REDIS_CLIENT);
     elearningService = app.get(ElearningService);
     completionModel = app.get(getModelToken(ElearningCompletion));
   });
@@ -60,14 +62,7 @@ describe('Elearning - extras', () => {
 
   beforeEach(async () => {
     await databaseHelper.resetTestDB();
-    // Also cancel the pending expiry timers: once the storage is cleared, a stale timer would
-    // fire on a missing entry and crash a later test
-    throttlerStorage.storage.clear();
-    const { timeoutIds } = throttlerStorage as unknown as {
-      timeoutIds: Map<string, NodeJS.Timeout[]>;
-    };
-    timeoutIds.forEach((ids) => ids.forEach(clearTimeout));
-    timeoutIds.clear();
+    await clearThrottlerStorage(redisClient);
   });
 
   afterEach(() => jest.restoreAllMocks());

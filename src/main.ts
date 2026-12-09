@@ -3,6 +3,7 @@ import './tracer';
 import { NestFactory } from '@nestjs/core';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import { AppModule } from './app.module';
+import { CORS_OPTIONS } from './cors.options';
 import { legacyUserRoutesMiddleware } from './legacy-user-routes/legacy-user-routes.middleware';
 
 async function bootstrap() {
@@ -26,7 +27,8 @@ async function bootstrap() {
   // Temporary: serve the pre-EN-8409 `/user/...` URLs (see the middleware).
   app.use(legacyUserRoutesMiddleware);
 
-  app.enableCors();
+  // Lets the front read the delay of a blocked login (account limit)
+  app.enableCors(CORS_OPTIONS);
   /*
   {
     origin: [
