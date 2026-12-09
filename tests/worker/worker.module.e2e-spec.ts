@@ -1,4 +1,5 @@
 import { Test, TestingModule } from '@nestjs/testing';
+import { MailjetService } from 'src/external-services/mailjet/mailjet.service';
 import { VonageService } from 'src/external-services/vonage/vonage.service';
 import { QueuesMetricsRecorderService } from 'src/queues/consumers/queues-metrics-recorder.service';
 import { WorkerModule } from 'src/worker.module';
@@ -23,8 +24,10 @@ describe('WorkerModule', () => {
       // Needs real BullMQ queues and Redis, both mocked in the tests
       .overrideProvider(QueuesMetricsRecorderService)
       .useValue({})
-      // Throws without VONAGE_API_KEY / VONAGE_API_SECRET, unset in the CI
+      // Both throw without their API keys, which the CI does not set
       .overrideProvider(VonageService)
+      .useValue({})
+      .overrideProvider(MailjetService)
       .useValue({})
       // BullMQ is mocked in the tests and registers no queue: only the queues
       // are stubbed, any other missing dependency still fails the test.
