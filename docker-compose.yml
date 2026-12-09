@@ -49,10 +49,12 @@ services:
       - '-c'
       - 'log_temp_files=10240'
       - '-c'
-      - 'shared_buffers=3GB'
+      - 'shared_buffers=${PG_SHARED_BUFFERS:-3GB}'
   ## DATADOG AGENT
   datadog:
     container_name: ${CONTAINER_PREFIX:-}datadog
+    # Off by default: start it with `docker compose --profile datadog up`
+    profiles: ['datadog']
     image: datadog/agent:latest
     restart: always
     environment:
