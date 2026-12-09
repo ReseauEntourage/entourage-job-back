@@ -5,6 +5,7 @@
 # Docker containers are never started here: they start on demand (pnpm api:dev:docker…).
 # scripts/orca-worktree-cleanup.sh releases everything when the worktree is deleted.
 
+# shellcheck source=scripts/orca-slots.sh
 . "$(dirname "$0")/orca-slots.sh"
 
 if orca_slots_is_main_checkout; then

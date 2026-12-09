@@ -24,7 +24,8 @@ orca_slots_key() {
   echo "${ORCA_PORT_KEY:-$(git rev-parse --abbrev-ref HEAD)}"
 }
 
-# Host ports of a slot: FRONT_PORT and API_PORT.
+# Host ports of a slot: FRONT_PORT and API_PORT (read by the scripts that source this file).
+# shellcheck disable=SC2034
 orca_slots_ports() {
   FRONT_PORT=$((4000 + $1))
   API_PORT=$((5000 + $1))

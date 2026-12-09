@@ -9,6 +9,7 @@
 #   --keep-slot     remove containers and volumes, but keep the slot (another worktree of
 #                   the same key is kept)
 
+# shellcheck source=scripts/orca-slots.sh
 . "$(dirname "$0")/orca-slots.sh"
 
 KEEP_VOLUMES=0
