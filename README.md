@@ -229,19 +229,16 @@ pnpm test:e2e:docker -- -t "should return 403"          # filtrage par nom de te
 
 Le script lance un conteneur `api-test` jetable, câblé sur le Postgres `db-test` et alimenté par `.env.test`. Son entrypoint ([docker-entrypoint.test.sh](docker-entrypoint.test.sh)) enchaîne : installation des dépendances → `db:drop` → `db:create` → `db:migrate` sur la branche courante → exécution des specs. Aucune initialisation manuelle n'est donc nécessaire.
 
-### En local, hors Docker
-
-Renseigner `DATABASE_URL` dans `.env.test` avec l'adresse du Postgres de test — `db-test` est exposé sur le port **5433** de l'hôte (cf. [docker-compose.test.yml](docker-compose.test.yml)) :
-
-```
-DATABASE_URL=postgres://entourage_pro:entourage_pro@localhost:5433/entourage_pro_test
-```
-
-Puis, la base une fois créée et migrée :
+### En local, hors Docker — pour un fichier ou quelques-uns
 
 ```bash
-pnpm test:e2e {chemin du fichier} {-t "Nom du test"}
+pnpm test:e2e:local -- --testPathPatterns=tests/checkin   # un dossier ou un fichier
+pnpm test:e2e:local -- -t "should return 403"             # filtrage par nom de test
 ```
+
+Le script ([scripts/test-e2e-local.sh](scripts/test-e2e-local.sh)) garde Postgres dans Docker mais lance Jest sur la machine : il démarre `db-test` si besoin, crée la base au premier lancement, rejoue les migrations (sans `db:drop`), puis lance les specs avec `NODE_ENV=dev-test` et un `DATABASE_URL` pointé sur `localhost`. Le port est celui de `db-test` (**5433**, ou `DB_TEST_HOST_PORT` dans un worktree Orca). Pas de conteneur Node, pas de `pnpm install` à chaque lancement : c'est la voie la plus rapide pour itérer sur un fichier. Les dépendances doivent être installées sur la machine (`pnpm install`).
+
+Hors production, la connexion à Postgres désactive le JIT (`-c jit=off`, dans `getSequelizeOptions`) : sa compilation coûtait bien plus qu'elle ne rapportait sur les lectures complètes d'un utilisateur.
 
 ---
 
