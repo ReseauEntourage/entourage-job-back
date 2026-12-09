@@ -1,19 +1,22 @@
 import { INestApplication } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { Test, TestingModule } from '@nestjs/testing';
-import { ThrottlerStorage, ThrottlerStorageService } from '@nestjs/throttler';
+import Redis from 'ioredis';
 import request from 'supertest';
 import { encryptOtp } from 'src/auth/auth.utils';
 import { MailsService } from 'src/mails/mails.service';
 import { QueuesService } from 'src/queues/producers/queues.service';
+import { REDIS_CLIENT } from 'src/redis/redis.constants';
 import { User } from 'src/users/models';
 import { UsersService } from 'src/users/users.service';
 import { UserRoles } from 'src/users/users.types';
+import { BREACHED_TEST_PASSWORD } from 'tests/auth/pwned-passwords.client.mock';
 import { CustomTestingModule } from 'tests/custom-testing.module';
 import { DatabaseHelper } from 'tests/database.helper';
 import { MailsServiceMock } from 'tests/mails/mails.service.mock';
 import { OrganizationFactory } from 'tests/organizations/organization.factory';
 import { QueuesServiceMock } from 'tests/queues/queues.service.mock';
+import { clearThrottlerStorage } from 'tests/throttler.helper';
 import { UserFactory } from 'tests/users/user.factory';
 import { AuthHelper } from './auth.helper';
 
@@ -28,7 +31,7 @@ describe('Refered candidate account activation', () => {
   let usersService: UsersService;
   let jwtService: JwtService;
   let mailsService: MailsServiceMock;
-  let throttlerStorage: ThrottlerStorageService;
+  let redisClient: Redis;
   let authHelper: AuthHelper;
 
   const route = '/auth';
@@ -89,8 +92,7 @@ describe('Refered candidate account activation', () => {
     usersService = moduleFixture.get<UsersService>(UsersService);
     jwtService = moduleFixture.get<JwtService>(JwtService, { strict: false });
     mailsService = moduleFixture.get<MailsServiceMock>(MailsService);
-    throttlerStorage =
-      moduleFixture.get<ThrottlerStorageService>(ThrottlerStorage);
+    redisClient = moduleFixture.get<Redis>(REDIS_CLIENT);
     authHelper = moduleFixture.get<AuthHelper>(AuthHelper);
   });
 
@@ -102,7 +104,7 @@ describe('Refered candidate account activation', () => {
 
   beforeEach(async () => {
     await databaseHelper.resetTestDB();
-    throttlerStorage.storage.clear();
+    await clearThrottlerStorage(redisClient);
     jest.restoreAllMocks();
   });
 
@@ -160,7 +162,13 @@ describe('Refered candidate account activation', () => {
       const { candidate } = await createReferedCandidate();
       const sessionToken = await getAutologinSession(candidate.id);
 
-      for (const weak of ['a', 'abcdefgh']) {
+      for (const weak of [
+        'a',
+        'abcdefgh',
+        'Abcdef1!xyz',
+        'ensemble, on ouvre des portes',
+        BREACHED_TEST_PASSWORD,
+      ]) {
         const byToken = await request(server)
           .post(`${route}/finalize-account`)
           .send({ token: validToken(candidate.id), password: weak });

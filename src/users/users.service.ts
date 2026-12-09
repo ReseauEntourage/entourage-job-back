@@ -17,6 +17,7 @@ import { CompanyUser } from 'src/companies/models/company-user.model';
 import { Company } from 'src/companies/models/company.model';
 import { CurrentUserIdentityAttributes } from 'src/current-user/dto/current-user-identity.dto';
 import { Department } from 'src/departments/models/department.model';
+import { Event } from 'src/events/event.types';
 import { userFeatureFlagInclude } from 'src/feature-flags/models/user-feature-flag.helper';
 import { userAchievementInclude } from 'src/gamification/models/user-achievement/user-achievement.helper';
 import { MailsService } from 'src/mails/mails.service';
@@ -728,15 +729,10 @@ export class UsersService {
    * duplicate revision entry: the hooks run before the statement.
    *
    * @param userId - The user whose onboarding is completed
-   * @param options.skipWelcomeMessage - Do not send the staff welcome message
-   * (accounts caught up by the backfill, which may be old)
    * @returns true when this call completed the onboarding, false when it was
    * already completed (or the user does not exist)
    */
-  async completeOnboarding(
-    userId: string,
-    options: { skipWelcomeMessage?: boolean } = {}
-  ): Promise<boolean> {
+  async completeOnboarding(userId: string): Promise<boolean> {
     const [affectedCount] = await this.userModel.update(
       { onboardingStatus: OnboardingStatus.COMPLETED },
       {
@@ -755,7 +751,6 @@ export class UsersService {
 
     await this.queuesService.addToWorkQueue(Jobs.ON_ONBOARDING_COMPLETED, {
       userId,
-      ...(options.skipWelcomeMessage ? { skipWelcomeMessage: true } : {}),
     });
     return true;
   }
@@ -765,6 +760,10 @@ export class UsersService {
     recommendations: RecommendationDto[]
   ) {
     return this.mailsService.sendOnboardingCompletedMail(user, recommendations);
+  }
+
+  async sendWelcomeSessionInvitationMail(user: User, sessions: Event[]) {
+    return this.mailsService.sendWelcomeSessionInvitation(user, sessions);
   }
 
   async sendMailForNoResponseToFirstMessage(

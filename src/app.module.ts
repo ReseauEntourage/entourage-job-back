@@ -4,7 +4,6 @@ import { ConfigModule } from '@nestjs/config';
 import { APP_GUARD, APP_INTERCEPTOR } from '@nestjs/core';
 import { SequelizeModuleOptions, SequelizeModule } from '@nestjs/sequelize';
 import { ThrottlerModule, ThrottlerGuard } from '@nestjs/throttler';
-import { RedisOptions } from 'ioredis';
 import { PoolOptions } from 'sequelize';
 import { BusinessSectorsModule } from 'src/business-sectors/business-sectors.module';
 import { ContractsModule } from 'src/contracts/contracts.module';
@@ -45,11 +44,14 @@ import { PublicCVsModule } from './public-cv/public-cvs.module';
 import { QueuesBoardModule } from './queues/producers/queues-board.module';
 import { ReadDocumentsModule } from './read-documents/read-documents.module';
 import { RecruitementAlertsModule } from './recruitement-alerts/recruitement-alerts.module';
+import { THROTTLER_REDIS_CLIENT } from './redis/redis.constants';
 import { RedisModule, REDIS_CLIENT } from './redis/redis.module';
 import { ReportsModule } from './reports/reports.module';
 import { ReportsAdminModule } from './reports-admin/reports-admin.module';
 import { RevisionsModule } from './revisions/revisions.module';
 import { SupportCampaignModule } from './support-campaign/support-campaign.module';
+import { createThrottlerOptions } from './throttler/throttler-options';
+import { ThrottlerRedisModule } from './throttler/throttler-redis.module';
 import { UserProfileSharesModule } from './user-profile-shares/user-profile-shares.module';
 import { UserProfilesModule } from './user-profiles/user-profiles.module';
 import { UserSocialSituationsModule } from './user-social-situations/user-social-situations.module';
@@ -64,24 +66,7 @@ const ENV = `${process.env.NODE_ENV}`;
 
 const getParsedURI = (uri: string) => new URL(uri);
 
-export function getRedisOptions(): Partial<RedisOptions> {
-  if (ENV === 'dev-test' || ENV === 'test') {
-    return {};
-  }
-  const redisUri = process.env.REDIS_TLS_URL || process.env.REDIS_URL;
-  const { port, hostname, password } = getParsedURI(redisUri);
-  return {
-    port: parseInt(port),
-    host: hostname,
-    password: password,
-    tls: process.env.DEBUG_JOBS
-      ? undefined
-      : {
-          rejectUnauthorized: false,
-          requestCert: true,
-        },
-  };
-}
+export { getRedisOptions } from './redis/redis.options';
 
 export function getSequelizeOptions(
   pool?: PoolOptions
@@ -113,12 +98,12 @@ export function getSequelizeOptions(
     }),
     RedisModule, // Module Redis partagé ajouté avant les modules qui utilisent Redis
     SequelizeModule.forRoot(getSequelizeOptions()),
-    ThrottlerModule.forRoot([
-      {
-        ttl: 60000,
-        limit: 100,
-      },
-    ]),
+    ThrottlerRedisModule,
+    ThrottlerModule.forRootAsync({
+      imports: [ThrottlerRedisModule],
+      inject: [THROTTLER_REDIS_CLIENT],
+      useFactory: createThrottlerOptions,
+    }),
     BullModule.forRootAsync({
       imports: [RedisModule],
       inject: [REDIS_CLIENT],

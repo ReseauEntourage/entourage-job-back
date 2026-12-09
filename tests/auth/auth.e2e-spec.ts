@@ -1,9 +1,12 @@
 import { INestApplication } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
+import Redis from 'ioredis';
 import request from 'supertest';
 import { AuthController } from 'src/auth/auth.controller';
+import { CORS_OPTIONS } from 'src/cors.options';
 import { MailsService } from 'src/mails/mails.service';
 import { QueuesService } from 'src/queues/producers/queues.service';
+import { REDIS_CLIENT } from 'src/redis/redis.constants';
 import { User } from 'src/users/models';
 import { UserRoles } from 'src/users/users.types';
 import { APIResponse } from 'src/utils/types';
@@ -11,9 +14,11 @@ import { CustomTestingModule } from 'tests/custom-testing.module';
 import { DatabaseHelper } from 'tests/database.helper';
 import { MailsServiceMock } from 'tests/mails/mails.service.mock';
 import { QueuesServiceMock } from 'tests/queues/queues.service.mock';
+import { clearThrottlerStorage } from 'tests/throttler.helper';
 import { UserFactory } from 'tests/users/user.factory';
 import { LoggedInUser, UsersHelper } from 'tests/users/users.helper';
 import { AuthHelper } from './auth.helper';
+import { BREACHED_TEST_PASSWORD } from './pwned-passwords.client.mock';
 
 describe('Auth', () => {
   let app: INestApplication;
@@ -24,6 +29,7 @@ describe('Auth', () => {
   let authHelper: AuthHelper;
   let userFactory: UserFactory;
   let usersHelper: UsersHelper;
+  let redisClient: Redis;
 
   const route = '/auth';
 
@@ -38,6 +44,8 @@ describe('Auth', () => {
       .compile();
 
     app = moduleFixture.createNestApplication();
+    // Same CORS options as main.ts
+    app.enableCors(CORS_OPTIONS);
     await app.init();
     server = app.getHttpServer();
 
@@ -45,6 +53,7 @@ describe('Auth', () => {
     authHelper = moduleFixture.get<AuthHelper>(AuthHelper);
     usersHelper = moduleFixture.get<UsersHelper>(UsersHelper);
     userFactory = moduleFixture.get<UserFactory>(UserFactory);
+    redisClient = moduleFixture.get<Redis>(REDIS_CLIENT);
   });
 
   afterAll(async () => {
@@ -55,6 +64,7 @@ describe('Auth', () => {
 
   beforeEach(async () => {
     await databaseHelper.resetTestDB();
+    await clearThrottlerStorage(redisClient);
   });
 
   const invalidToken =
@@ -137,6 +147,87 @@ describe('Auth', () => {
           password,
         });
       expect(response.status).toBe(401);
+    });
+  });
+  describe('/login - Attempts limited per account', () => {
+    const password = 'Candidat123!';
+    let candidate: LoggedInUser;
+
+    const login = (email: string, pwd: string) =>
+      request(server).post(`${route}/login`).send({ email, password: pwd });
+
+    const exhaustAttempts = async (email: string) => {
+      for (let i = 0; i < 5; i++) {
+        const response = await login(email, 'wrongPassword123!');
+        expect(response.status).toBe(401);
+      }
+    };
+
+    beforeEach(async () => {
+      candidate = await usersHelper.createLoggedInUser({
+        role: UserRoles.CANDIDATE,
+        password,
+      });
+    });
+
+    it('Should return 429 on the 6th attempt, even with the right password', async () => {
+      await exhaustAttempts(candidate.user.email);
+
+      const response = await login(candidate.user.email, password);
+      expect(response.status).toBe(429);
+      expect(Number(response.headers['retry-after-account'])).toBe(15 * 60);
+    });
+    // Spaces are covered by the unit tests: the login validates the email first
+    it('Should count the email whatever its case', async () => {
+      await exhaustAttempts(candidate.user.email.toUpperCase());
+
+      const response = await login(candidate.user.email, password);
+      expect(response.status).toBe(429);
+    });
+    it('Should answer the same way for an unknown email', async () => {
+      await exhaustAttempts('unknown-account@example.org');
+
+      const response = await login('unknown-account@example.org', password);
+      expect(response.status).toBe(429);
+      expect(Number(response.headers['retry-after-account'])).toBe(15 * 60);
+    });
+    it('Should still accept another account from the same IP', async () => {
+      const other = await usersHelper.createLoggedInUser({
+        role: UserRoles.COACH,
+        password,
+      });
+      await exhaustAttempts(candidate.user.email);
+
+      const response = await login(other.user.email, password);
+      expect(response.status).toBe(201);
+    });
+    it('Should not limit the other routes', async () => {
+      const response = await request(server).get(`${route}/password-policy`);
+      expect(response.status).toBe(200);
+      expect(response.headers['x-ratelimit-limit-account']).toBeUndefined();
+    });
+    it('Should lift the block after a successful password reset', async () => {
+      await exhaustAttempts(candidate.user.email);
+      expect((await login(candidate.user.email, password)).status).toBe(429);
+
+      const newPassword = 'une nouvelle phrase de passe';
+      const token = await authHelper.getResetToken(candidate.user.id);
+      const resetResponse = await request(server)
+        .post(`${route}/reset/${candidate.user.id}/${token}`)
+        .send({ newPassword, confirmPassword: newPassword });
+      expect(resetResponse.status).toBe(201);
+
+      const response = await login(candidate.user.email, newPassword);
+      expect(response.status).toBe(201);
+    });
+    it('Should expose Retry-After-account to the browser (CORS)', async () => {
+      const response = await login(candidate.user.email, password).set(
+        'Origin',
+        'https://www.entourage-pro.fr'
+      );
+      expect(response.headers['access-control-expose-headers']).toContain(
+        'Retry-After-account'
+      );
     });
   });
   describe('/logout - Logout', () => {
@@ -257,17 +348,40 @@ describe('Auth', () => {
 
         expect(response.status).toBe(400);
       });
-      it("Should return 400, if password doesn't contain uppercase and lowercase letters, numbers & special characters password", async () => {
+      it.each([
+        ['Abcdef1!xyz', 'PASSWORD_TOO_SHORT'],
+        ['  Ensemble,  on ouvre des Portes ', 'PASSWORD_IS_EXAMPLE'],
+        [BREACHED_TEST_PASSWORD, 'PASSWORD_BREACHED'],
+      ])(
+        'Should return 400 with the reason and keep the password, if %p is refused',
+        async (newPassword, message) => {
+          const token = await authHelper.getResetToken(candidate.id);
+          const response = await request(server)
+            .post(`${route}/reset/${candidate.id}/${token}`)
+            .send({ newPassword, confirmPassword: newPassword });
+
+          expect(response.status).toBe(400);
+          expect(response.body.message).toBe(message);
+          // The link was not consumed: the password did not change
+          const check = await request(server).get(
+            `${route}/reset/${candidate.id}/${token}`
+          );
+          expect(check.status).toBe(200);
+        }
+      );
+      it('Should accept a passphrase without uppercase, digit nor special character', async () => {
         const token = await authHelper.getResetToken(candidate.id);
+        const newPassword = "mon chat aime le soleil d'hiver";
         const response: APIResponse<AuthController['resetPassword']> =
           await request(server)
             .post(`${route}/reset/${candidate.id}/${token}`)
-            .send({
-              newPassword: 'newPassword',
-              confirmPassword: 'newPassword',
-            });
+            .send({ newPassword, confirmPassword: newPassword });
+        expect(response.status).toBe(201);
 
-        expect(response.status).toBe(400);
+        const login = await request(server)
+          .post(`${route}/login`)
+          .send({ email: candidate.email, password: newPassword });
+        expect(login.status).toBe(201);
       });
       it('Should return 400, if invalid user id', async () => {
         const invalidUserId = '1111-invalid-99999';
@@ -293,6 +407,20 @@ describe('Auth', () => {
             });
         expect(response.status).toBe(401);
       });
+    });
+  });
+  describe('/password-policy - Password policy', () => {
+    it('Should return 200 and the rule in force, without being logged in', async () => {
+      const response = await request(server).get(`${route}/password-policy`);
+      expect(response.status).toBe(200);
+      expect(response.body).toStrictEqual({
+        minLength: 12,
+        maxLength: 128,
+        requiredCharacterTypes: [],
+        rejectsBreachedPasswords: true,
+        examplePassphrase: 'ensemble, on ouvre des portes',
+      });
+      expect(response.headers['cache-control']).toBe('public, max-age=300');
     });
   });
   describe('/autologin - Autologin', () => {

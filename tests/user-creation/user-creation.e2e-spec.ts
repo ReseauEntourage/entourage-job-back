@@ -1,7 +1,7 @@
 /* eslint-disable no-console */
 import { INestApplication } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
-import { ThrottlerStorage, ThrottlerStorageService } from '@nestjs/throttler';
+import Redis from 'ioredis';
 import request from 'supertest';
 import { QueueMocks, S3Mocks } from '../mocks.types';
 import { BusinessSector } from 'src/business-sectors/models';
@@ -16,19 +16,25 @@ import { Nudge } from 'src/nudge/models';
 import { Organization } from 'src/organizations/models';
 import { QueuesService } from 'src/queues/producers/queues.service';
 import { Jobs } from 'src/queues/queues.types';
+import { REDIS_CLIENT } from 'src/redis/redis.constants';
 import { UsersService } from 'src/users/users.service';
 import { OnboardingStatus, UserRoles } from 'src/users/users.types';
 import { UsersCreationController } from 'src/users-creation/users-creation.controller';
 import { getZoneNameFromDepartment } from 'src/utils/misc';
 import { APIResponse } from 'src/utils/types';
+import { BREACHED_TEST_PASSWORD } from 'tests/auth/pwned-passwords.client.mock';
 import { BusinessSectorHelper } from 'tests/business-sectors/business-sector.helper';
 import { CustomTestingModule } from 'tests/custom-testing.module';
 import { DatabaseHelper } from 'tests/database.helper';
 import { NudgesHelper } from 'tests/nudges/nudges.helper';
 import { OrganizationFactory } from 'tests/organizations/organization.factory';
 import { QueuesServiceMock } from 'tests/queues/queues.service.mock';
+import { clearThrottlerStorage } from 'tests/throttler.helper';
 import { UserFactory } from 'tests/users/user.factory';
 import { LoggedInUser, UsersHelper } from 'tests/users/users.helper';
+
+// The factory's user.password is a hash, which the password policy refuses
+const REGISTRATION_PASSWORD = 'une phrase de passe pour s inscrire';
 
 describe('UserCreation', () => {
   let app: INestApplication;
@@ -42,7 +48,7 @@ describe('UserCreation', () => {
   let organizationFactory: OrganizationFactory;
   let businessSectorsHelper: BusinessSectorHelper;
   let nudgesHelper: NudgesHelper;
-  let throttlerStorage: ThrottlerStorageService;
+  let redisClient: Redis;
 
   let businessSector1: BusinessSector;
   let nudgeCv: Nudge;
@@ -75,8 +81,7 @@ describe('UserCreation', () => {
     userFactory = moduleFixture.get<UserFactory>(UserFactory);
     organizationFactory =
       moduleFixture.get<OrganizationFactory>(OrganizationFactory);
-    throttlerStorage =
-      moduleFixture.get<ThrottlerStorageService>(ThrottlerStorage);
+    redisClient = moduleFixture.get<Redis>(REDIS_CLIENT);
   });
 
   beforeAll(async () => {
@@ -124,7 +129,7 @@ describe('UserCreation', () => {
 
   beforeEach(async () => {
     // Reset rate limiting between tests so the throttle quota applies per test, not per file
-    throttlerStorage.storage.clear();
+    await clearThrottlerStorage(redisClient);
     try {
       await databaseHelper.resetTestDB();
     } catch (error) {
@@ -449,6 +454,45 @@ describe('UserCreation', () => {
     });
   });
   describe('POST /registration - Create user through registration', () => {
+    it.each([
+      ['Abcdef1!xyz', 'PASSWORD_TOO_SHORT'],
+      ['ensemble, on ouvre des portes', 'PASSWORD_IS_EXAMPLE'],
+      [BREACHED_TEST_PASSWORD, 'PASSWORD_BREACHED'],
+    ])(
+      'Should return 400 and create no account if the password is refused (%s)',
+      async (password, expectedError) => {
+        const addToWorkQueueSpy = jest.spyOn(
+          QueuesServiceMock.prototype,
+          'addToWorkQueue'
+        );
+        addToWorkQueueSpy.mockClear();
+        const user = await userFactory.create(
+          { role: UserRoles.CANDIDATE },
+          {},
+          false
+        );
+
+        const response = await request(server)
+          .post(`${route}/registration`)
+          .send({
+            firstName: user.firstName,
+            lastName: user.lastName,
+            email: user.email,
+            phone: user.phone,
+            role: user.role,
+            gender: user.gender,
+            department: 'Paris (75)' as Department,
+            password,
+            workingRight: CandidateYesNoNSPP.YES,
+            birthDate: '1996-24-04',
+          });
+
+        expect(response.status).toBe(400);
+        expect(response.body.message).toBe(expectedError);
+        expect(await usersService.findOneByMail(user.email)).toBeNull();
+        expect(addToWorkQueueSpy).not.toHaveBeenCalled();
+      }
+    );
     it('Should return 200 and a created candidate if valid candidate data', async () => {
       const user = await userFactory.create(
         { role: UserRoles.CANDIDATE },
@@ -477,7 +521,7 @@ describe('UserCreation', () => {
       const userToSend = {
         ...userValues,
         ...userProfileValues,
-        password: user.password,
+        password: REGISTRATION_PASSWORD,
         campaign: '1234',
         workingRight: CandidateYesNoNSPP.YES,
         materialInsecurity: CandidateYesNo.YES,
@@ -537,7 +581,7 @@ describe('UserCreation', () => {
       const userToSend = {
         ...userValues,
         ...userProfileValues,
-        password: user.password,
+        password: REGISTRATION_PASSWORD,
         campaign: '1234',
         birthDate: '1996-24-04',
         materialInsecurity: CandidateYesNo.YES,
@@ -596,7 +640,7 @@ describe('UserCreation', () => {
         ...userValues,
         ...userProfileValues,
         ...userOrganizationValues,
-        password: user.password,
+        password: REGISTRATION_PASSWORD,
         birthDate: '1996-24-04',
         materialInsecurity: CandidateYesNo.YES,
         networkInsecurity: CandidateYesNo.NO,
@@ -654,7 +698,7 @@ describe('UserCreation', () => {
         role: user.role,
         gender: user.gender,
         department: 'Paris (75)' as Department,
-        password: user.password,
+        password: REGISTRATION_PASSWORD,
         birthDate: '1996-24-04',
         materialInsecurity: CandidateYesNo.YES,
         networkInsecurity: CandidateYesNo.NO,
@@ -691,7 +735,7 @@ describe('UserCreation', () => {
         role: user.role,
         gender: user.gender,
         department: 'Paris (75)' as Department,
-        password: user.password,
+        password: REGISTRATION_PASSWORD,
         birthDate: '1996-24-04',
         materialInsecurity: CandidateYesNo.YES,
         networkInsecurity: CandidateYesNo.NO,
@@ -741,7 +785,7 @@ describe('UserCreation', () => {
           phone: firstAdmin.phone,
           role: firstAdmin.role,
           gender: firstAdmin.gender,
-          password: firstAdmin.password,
+          password: REGISTRATION_PASSWORD,
           ...commonFields,
         });
       expect(firstResponse.status).toBe(201);
@@ -763,7 +807,7 @@ describe('UserCreation', () => {
           phone: secondUser.phone,
           role: secondUser.role,
           gender: secondUser.gender,
-          password: secondUser.password,
+          password: REGISTRATION_PASSWORD,
           ...commonFields,
         });
       expect(secondResponse.status).toBe(201);
@@ -798,7 +842,7 @@ describe('UserCreation', () => {
       const userToSend = {
         ...userValues,
         ...userProfileValues,
-        password: user.password,
+        password: REGISTRATION_PASSWORD,
         birthDate: '1996-24-04',
         materialInsecurity: CandidateYesNo.YES,
         networkInsecurity: CandidateYesNo.NO,
@@ -838,7 +882,7 @@ describe('UserCreation', () => {
       const userToSend = {
         ...userValues,
         ...userProfileValues,
-        password: user.password,
+        password: REGISTRATION_PASSWORD,
       };
 
       const response: APIResponse<
@@ -866,7 +910,7 @@ describe('UserCreation', () => {
       const userToSend = {
         ...userValues,
         ...userProfileValues,
-        password: user.password,
+        password: REGISTRATION_PASSWORD,
       };
 
       const response: APIResponse<
@@ -894,7 +938,7 @@ describe('UserCreation', () => {
       const userToSend = {
         ...userValues,
         ...userProfileValues,
-        password: user.password,
+        password: REGISTRATION_PASSWORD,
       };
 
       const response: APIResponse<
@@ -925,7 +969,7 @@ describe('UserCreation', () => {
       const userToSend = {
         ...userValues,
         ...userProfileValues,
-        password: user.password,
+        password: REGISTRATION_PASSWORD,
         birthDate: '1996-24-04',
       };
 
@@ -957,7 +1001,7 @@ describe('UserCreation', () => {
       const userToSend = {
         ...userValues,
         ...userProfileValues,
-        password: user.password,
+        password: REGISTRATION_PASSWORD,
         birthDate: '1996-24-04',
       };
 
@@ -992,7 +1036,7 @@ describe('UserCreation', () => {
       const userToSend = {
         ...userValues,
         ...userProfileValues,
-        password: user.password,
+        password: REGISTRATION_PASSWORD,
         materialInsecurity: CandidateYesNo.YES,
         networkInsecurity: CandidateYesNo.NO,
         birthDate: '1996-24-04',

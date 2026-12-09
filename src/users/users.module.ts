@@ -1,6 +1,7 @@
 import { forwardRef, Module } from '@nestjs/common';
 import { SequelizeModule } from '@nestjs/sequelize';
 import { AuthModule } from 'src/auth/auth.module';
+import { PasswordPolicyModule } from 'src/auth/password-policy/password-policy.module';
 import { BusinessSectorsModule } from 'src/business-sectors/business-sectors.module';
 import { CompaniesModule } from 'src/companies/companies.module';
 import { MailsModule } from 'src/mails/mails.module';
@@ -13,6 +14,7 @@ import { UsersService } from './users.service';
 
 @Module({
   imports: [
+    PasswordPolicyModule,
     SequelizeModule.forFeature([User]),
     forwardRef(() => MailsModule),
     SmsModule,

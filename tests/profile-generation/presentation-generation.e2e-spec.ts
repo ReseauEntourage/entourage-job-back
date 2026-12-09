@@ -1,7 +1,7 @@
 import { APIConnectionTimeoutError } from '@anthropic-ai/sdk';
 import { INestApplication } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
-import { ThrottlerStorage, ThrottlerStorageService } from '@nestjs/throttler';
+import Redis from 'ioredis';
 import request from 'supertest';
 import { BusinessSector } from 'src/business-sectors/models';
 import { AnthropicService } from 'src/external-services/anthropic/anthropic.service';
@@ -10,6 +10,7 @@ import { SCHEMA_VERSION } from 'src/external-services/cv-extraction/cv-extractio
 import { Nudge } from 'src/nudge/models';
 import type { ProfileGenerationService } from 'src/profile-generation/profile-generation.service';
 import { QueuesService } from 'src/queues/producers/queues.service';
+import { REDIS_CLIENT } from 'src/redis/redis.constants';
 import { UserProfilesService } from 'src/user-profiles/user-profiles.service';
 import { UserSocialSituationsService } from 'src/user-social-situations/user-social-situations.service';
 import { Genders, UserRoles } from 'src/users/users.types';
@@ -21,6 +22,7 @@ import { DatabaseHelper } from 'tests/database.helper';
 import { S3Mocks } from 'tests/mocks.types';
 import { NudgesHelper } from 'tests/nudges/nudges.helper';
 import { QueuesServiceMock } from 'tests/queues/queues.service.mock';
+import { clearThrottlerStorage } from 'tests/throttler.helper';
 import { LoggedInUser, UsersHelper } from 'tests/users/users.helper';
 
 describe('ProfileGeneration - presentation', () => {
@@ -36,7 +38,7 @@ describe('ProfileGeneration - presentation', () => {
   let companiesHelper: CompaniesHelper;
   let userProfilesService: UserProfilesService;
   let userSocialSituationsService: UserSocialSituationsService;
-  let throttlerStorage: ThrottlerStorageService;
+  let redisClient: Redis;
   let profileGenerationService: ProfileGenerationService;
 
   let businessSector: BusinessSector;
@@ -85,8 +87,7 @@ describe('ProfileGeneration - presentation', () => {
       moduleFixture.get<UserSocialSituationsService>(
         UserSocialSituationsService
       );
-    throttlerStorage =
-      moduleFixture.get<ThrottlerStorageService>(ThrottlerStorage);
+    redisClient = moduleFixture.get<Redis>(REDIS_CLIENT);
     // Loaded once the testing module is built: a static import changes the
     // module load order and breaks a circular dependency between services.
     const profileGenerationModule =
@@ -104,7 +105,7 @@ describe('ProfileGeneration - presentation', () => {
 
   beforeEach(async () => {
     jest.clearAllMocks();
-    throttlerStorage.storage.clear();
+    await clearThrottlerStorage(redisClient);
     generateText.mockResolvedValue(
       "J'ai travaillé dans la logistique. N'hésitez pas à m'écrire."
     );

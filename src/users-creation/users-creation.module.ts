@@ -1,5 +1,6 @@
 import { forwardRef, Module } from '@nestjs/common';
 import { AuthModule } from 'src/auth/auth.module';
+import { PasswordPolicyModule } from 'src/auth/password-policy/password-policy.module';
 import { CompaniesModule } from 'src/companies/companies.module';
 import { ExternalDatabasesModule } from 'src/external-databases/external-databases.module';
 import { SlackModule } from 'src/external-services/slack/slack.module';
@@ -19,6 +20,7 @@ import { UsersCreationService } from './users-creation.service';
     forwardRef(() => UsersModule),
     forwardRef(() => UserProfilesModule),
     AuthModule,
+    PasswordPolicyModule,
     ExternalDatabasesModule,
     forwardRef(() => UserSocialSituationsModule),
     CompaniesModule,

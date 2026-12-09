@@ -16,9 +16,9 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
-import { passwordStrength } from 'check-password-strength';
 import { encryptPassword, validatePassword } from 'src/auth/auth.utils';
 import { UserPayload } from 'src/auth/guards';
+import { PasswordPolicyService } from 'src/auth/password-policy/password-policy.service';
 import {
   UpdateUserDto,
   UpdateUserRestrictedDto,
@@ -49,7 +49,10 @@ import { isRoleIncluded } from './users.utils';
 @ApiBearerAuth()
 @Controller('users')
 export class UsersController {
-  constructor(private readonly usersService: UsersService) {}
+  constructor(
+    private readonly usersService: UsersService,
+    private readonly passwordPolicyService: PasswordPolicyService
+  ) {}
 
   @UserPermissions(Permissions.ADMIN)
   @UseGuards(UserPermissionsGuard)
@@ -143,9 +146,7 @@ export class UsersController {
       throw new UnauthorizedException();
     }
 
-    if (passwordStrength(newPassword).id < 2) {
-      throw new BadRequestException();
-    }
+    await this.passwordPolicyService.assertValidNewPassword(newPassword);
 
     const { hash, salt } = encryptPassword(newPassword);
     const updatedUser = await this.usersService.update(user.id, {

@@ -15,6 +15,7 @@ import { ApiTags } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
 import { encryptPassword } from 'src/auth/auth.utils';
 import { Public, UserPayload } from 'src/auth/guards';
+import { PasswordPolicyService } from 'src/auth/password-policy/password-policy.service';
 import {
   COMPANY_USER_ROLE_CAN_BE_ADMIN,
   CompanyUserRole,
@@ -56,7 +57,8 @@ function generateFakePassword() {
 export class UsersCreationController {
   constructor(
     private readonly usersCreationService: UsersCreationService,
-    private readonly userProfilesService: UserProfilesService
+    private readonly userProfilesService: UserProfilesService,
+    private readonly passwordPolicyService: PasswordPolicyService
   ) {}
 
   @Throttle({ default: { limit: 60, ttl: 60000 } })
@@ -135,6 +137,10 @@ export class UsersCreationController {
     ) {
       throw new BadRequestException();
     }
+
+    await this.passwordPolicyService.assertValidNewPassword(
+      createUserRegistrationDto.password
+    );
 
     const { hash, salt } = encryptPassword(createUserRegistrationDto.password);
 

@@ -15,6 +15,7 @@ import { UsersService } from 'src/users/users.service';
 import { OnboardingStatus, UserRole, UserRoles } from 'src/users/users.types';
 import { APIResponse } from 'src/utils/types';
 import { ZoneName } from 'src/utils/types/zones.types';
+import { BREACHED_TEST_PASSWORD } from 'tests/auth/pwned-passwords.client.mock';
 import { BusinessSectorHelper } from 'tests/business-sectors/business-sector.helper';
 import { CustomTestingModule } from 'tests/custom-testing.module';
 import { DatabaseHelper } from 'tests/database.helper';
@@ -1211,20 +1212,6 @@ describe('Users', () => {
           );
         });
 
-        it('Should ask the job to skip the staff welcome message when requested', async () => {
-          await expect(
-            usersService.completeOnboarding(user.id, {
-              skipWelcomeMessage: true,
-            })
-          ).resolves.toBe(true);
-
-          expect(addToWorkQueueSpy).toHaveBeenCalledTimes(1);
-          expect(addToWorkQueueSpy).toHaveBeenCalledWith(
-            Jobs.ON_ONBOARDING_COMPLETED,
-            { userId: user.id, skipWelcomeMessage: true }
-          );
-        });
-
         it('Should record the completion in the user history', async () => {
           const before = await usersHelper.findUserRaw(user.id);
 
@@ -1326,16 +1313,31 @@ describe('Users', () => {
               });
           expect(response.status).toBe(401);
         });
-        it("Should return 400 if new password doesn't contain uppercase and lowercase letters, numbers & special characters password", async () => {
+        it.each([
+          ['Abcdef1!xyz', 'PASSWORD_TOO_SHORT'],
+          ['ensemble, on ouvre des portes', 'PASSWORD_IS_EXAMPLE'],
+          [BREACHED_TEST_PASSWORD, 'PASSWORD_BREACHED'],
+        ])(
+          'Should return 400 with the reason, not 401, if the new password %p is refused',
+          async (newPassword, message) => {
+            const response = await request(server)
+              .put(`${route}/me/password`)
+              .set('authorization', `Bearer ${loggedInCandidate.token}`)
+              .send({ oldPassword: password, newPassword });
+            expect(response.status).toBe(400);
+            expect(response.body.message).toBe(message);
+          }
+        );
+        it('Should accept a passphrase without uppercase, digit nor special character', async () => {
           const response: APIResponse<UsersController['updatePassword']> =
             await request(server)
               .put(`${route}/me/password`)
               .set('authorization', `Bearer ${loggedInCandidate.token}`)
               .send({
                 oldPassword: password,
-                newPassword: 'candidat123?',
+                newPassword: "mon chat aime le soleil d'hiver",
               });
-          expect(response.status).toBe(400);
+          expect(response.status).toBe(200);
         });
         it('Should return 200 and updated user', async () => {
           const response: APIResponse<UsersController['updatePassword']> =

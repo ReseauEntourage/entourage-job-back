@@ -1,18 +1,20 @@
 import { Server } from 'http';
 import { INestApplication } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
-import { ThrottlerStorage, ThrottlerStorageService } from '@nestjs/throttler';
+import Redis from 'ioredis';
 import request from 'supertest';
 import { CompanyUserRole } from 'src/companies/company-user.utils';
 import { Company } from 'src/companies/models/company.model';
 import { S3Service } from 'src/external-services/aws/s3.service';
 import { SlackService } from 'src/external-services/slack/slack.service';
 import { QueuesService } from 'src/queues/producers/queues.service';
+import { REDIS_CLIENT } from 'src/redis/redis.constants';
 import { UserRole, UserRoles } from 'src/users/users.types';
 import { CustomTestingModule } from 'tests/custom-testing.module';
 import { DatabaseHelper } from 'tests/database.helper';
 import { S3Mocks, SlackMocks } from 'tests/mocks.types';
 import { QueuesServiceMock } from 'tests/queues/queues.service.mock';
+import { clearThrottlerStorage } from 'tests/throttler.helper';
 import { LoggedInUser, UsersHelper } from 'tests/users/users.helper';
 import { CompaniesHelper } from './companies.helper';
 import { CompanyFactory } from './company.factory';
@@ -34,7 +36,7 @@ describe('Companies - roles', () => {
   let usersHelper: UsersHelper;
   let companiesHelper: CompaniesHelper;
   let companyFactory: CompanyFactory;
-  let throttlerStorage: ThrottlerStorageService;
+  let redisClient: Redis;
   let company: Company;
 
   beforeAll(async () => {
@@ -57,8 +59,7 @@ describe('Companies - roles', () => {
     usersHelper = moduleFixture.get(UsersHelper);
     companiesHelper = moduleFixture.get(CompaniesHelper);
     companyFactory = moduleFixture.get(CompanyFactory);
-    throttlerStorage =
-      moduleFixture.get<ThrottlerStorageService>(ThrottlerStorage);
+    redisClient = moduleFixture.get<Redis>(REDIS_CLIENT);
   });
 
   afterAll(async () => {
@@ -70,7 +71,7 @@ describe('Companies - roles', () => {
   beforeEach(async () => {
     await databaseHelper.resetTestDB();
     // Several routes are throttled to 5 calls per minute: this spec calls them more
-    throttlerStorage.storage.clear();
+    await clearThrottlerStorage(redisClient);
     SlackMocks.getUserIdByEmail.mockReset();
     SlackMocks.sendMessage.mockReset();
     company = await companyFactory.create();

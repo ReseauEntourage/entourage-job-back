@@ -4,6 +4,7 @@ import { CheckinModule } from 'src/checkin/checkin.module';
 import { CommunicationLogsModule } from 'src/communication-logs/communication-logs.module';
 import { CompaniesModule } from 'src/companies/companies.module';
 import { EmbeddingsModule } from 'src/embeddings/embeddings.module';
+import { EventsModule } from 'src/events/events.module';
 import { CvExtractionModule } from 'src/external-services/cv-extraction/cv-extraction.module';
 import { MailjetModule } from 'src/external-services/mailjet/mailjet.module';
 import { PusherService } from 'src/external-services/pusher/pusher.service';
@@ -59,6 +60,7 @@ import { WorkQueueProcessor } from './work-queue.processor';
     HelpGroupsModule,
     NotificationsModule,
     CommunicationLogsModule,
+    EventsModule,
   ],
   providers: [
     WorkQueueProcessor,

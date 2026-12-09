@@ -12,6 +12,7 @@ import {
   getMailjetMessageId,
 } from 'src/communication-logs/communication-logs.utils';
 import { CompaniesService } from 'src/companies/companies.service';
+import { EventsService } from 'src/events/events.service';
 import { MailjetService } from 'src/external-services/mailjet/mailjet.service';
 import { SalesforceService } from 'src/external-services/salesforce/salesforce.service';
 import { SlackService } from 'src/external-services/slack/slack.service';
@@ -30,13 +31,26 @@ import {
   SendMailJob,
   SendSmsJob,
   SendStaffMessagingMessageJob,
+  SendWelcomeSessionInvitationMailJob,
   UpdateSalesforceUserCompanyJob,
   UserNewsletterSubscriptionJob,
 } from 'src/queues/queues.types';
 import { WORKER_METRICS_OPTIONS } from 'src/queues/queues.utils';
 import { UserProfileRecommendationsService } from 'src/user-profile-recommendations/user-profile-recommendations-ai.service';
 import { UserProfilesService } from 'src/user-profiles/user-profiles.service';
+import { User } from 'src/users/models';
 import { UsersService } from 'src/users/users.service';
+import { UserRoles } from 'src/users/users.types';
+
+// Delay between the end of the onboarding and the welcome session invitation mail
+const WELCOME_SESSION_INVITATION_DELAY_MS = 60 * 60 * 1000;
+
+const getStaffWelcomeMessageJobId = (userId: string) =>
+  `staff-welcome-message-${userId}`;
+
+// BullMQ refuses a custom job id holding a single ":"
+const getWelcomeSessionInvitationJobId = (userId: string) =>
+  `welcome-session-invitation-${userId}`;
 
 @Processor(Queues.WORK, { metrics: WORKER_METRICS_OPTIONS })
 export class WorkQueueProcessor extends WorkerHost {
@@ -54,7 +68,8 @@ export class WorkQueueProcessor extends WorkerHost {
     private userProfileRecommendationsService: UserProfileRecommendationsService,
     private slackService: SlackService,
     private helpGroupNotificationEmailsService: HelpGroupsNotificationEmailsService,
-    private communicationLogsService: CommunicationLogsService
+    private communicationLogsService: CommunicationLogsService,
+    private eventsService: EventsService
   ) {
     super();
   }
@@ -98,6 +113,10 @@ export class WorkQueueProcessor extends WorkerHost {
       case Jobs.SEND_HELP_GROUP_NOTIFICATION_EMAIL:
         return this.helpGroupNotificationEmailsService.sendNotificationEmail(
           (job as Job<SendHelpGroupNotificationEmailJob>).data
+        );
+      case Jobs.SEND_WELCOME_SESSION_INVITATION_MAIL:
+        return this.processSendWelcomeSessionInvitationMail(
+          job as Job<SendWelcomeSessionInvitationMailJob>
         );
       case Jobs.ON_ONBOARDING_COMPLETED:
         return this.processOnOnboardingCompleted(
@@ -300,7 +319,7 @@ export class WorkQueueProcessor extends WorkerHost {
    */
   async processOnOnboardingCompleted(job: Job) {
     const { data } = job;
-    const { userId, skipWelcomeMessage } = data as OnOnboardingCompletedJob;
+    const { userId } = data as OnOnboardingCompletedJob;
 
     this.logger.log(
       `Processing onboarding completion for user with id ${userId}`
@@ -317,12 +336,9 @@ export class WorkQueueProcessor extends WorkerHost {
       throw new Error(`UserProfile not found for user with id ${userId}`);
     }
 
-    // Send a welcome message from a staff member in the messaging system,
-    // except for accounts caught up by the backfill (possibly old accounts, for
-    // which a welcome message does not fit)
-    const welcomeMessageToSend = skipWelcomeMessage
-      ? null
-      : await this.usersService.generatePostOnboardingWelcomeMessage(user);
+    // Send a welcome message from a staff member in the messaging system
+    const welcomeMessageToSend =
+      await this.usersService.generatePostOnboardingWelcomeMessage(user);
     if (welcomeMessageToSend) {
       await this.workQueue.add(
         Jobs.SEND_STAFF_MESSAGING_MESSAGE,
@@ -332,6 +348,9 @@ export class WorkQueueProcessor extends WorkerHost {
         },
         {
           delay: 60 * 60 * 1000, // 1 hour
+          // Stable id: if this job is retried after this point, the message is
+          // not queued twice while the delayed one is still waiting
+          jobId: getStaffWelcomeMessageJobId(userId),
         }
       );
     }
@@ -371,7 +390,69 @@ export class WorkQueueProcessor extends WorkerHost {
         err
       );
     }
+
+    // Invite the user to a welcome session in one hour. Enqueued last, after the
+    // steps that can make this job fail and be retried, so that a retry cannot
+    // schedule the mail twice; the stable job id covers the rest.
+    if (this.isWelcomeSessionInvitationRecipient(user)) {
+      await this.workQueue.add(
+        Jobs.SEND_WELCOME_SESSION_INVITATION_MAIL,
+        { userId },
+        {
+          delay: WELCOME_SESSION_INVITATION_DELAY_MS,
+          jobId: getWelcomeSessionInvitationJobId(userId),
+        }
+      );
+    }
+
     return `Processed onboarding completion for user with id ${userId}`;
+  }
+
+  /**
+   * Welcome session invitation mail: candidates and coaches, except company admins
+   */
+  private isWelcomeSessionInvitationRecipient(user: User) {
+    return (
+      user.role === UserRoles.CANDIDATE ||
+      (user.role === UserRoles.COACH && !user.company?.companyUser?.isAdmin)
+    );
+  }
+
+  /**
+   * Send the welcome session invitation mail, unless the user is already
+   * registered to an upcoming welcome session or coffee.
+   * Salesforce errors bubble up so that the job is retried.
+   */
+  async processSendWelcomeSessionInvitationMail(
+    job: Job<SendWelcomeSessionInvitationMailJob>
+  ) {
+    const { userId } = job.data;
+
+    const user = await this.usersService.findOneWithRelations(userId);
+    if (!user) {
+      // The user may have deleted their account during the delay: this is
+      // expected, not an error, and retrying would never succeed.
+      this.logger.warn(
+        `Skipping welcome session invitation mail: user with id ${userId} not found (account probably deleted)`
+      );
+      return `Skipped welcome session invitation mail: user with id ${userId} not found`;
+    }
+    if (!this.isWelcomeSessionInvitationRecipient(user)) {
+      return `Skipped welcome session invitation mail: user with id ${userId} is not a recipient`;
+    }
+
+    const userProfile = await this.userProfilesService.findOneByUserId(userId);
+    const { alreadyRegistered, sessions } =
+      await this.eventsService.findWelcomeSessionsForInvitation(
+        { email: user.email, id: user.id },
+        userProfile?.department ?? null
+      );
+    if (alreadyRegistered) {
+      return `Skipped welcome session invitation mail: user with id ${userId} is already registered to an upcoming session`;
+    }
+
+    await this.usersService.sendWelcomeSessionInvitationMail(user, sessions);
+    return `Sent welcome session invitation mail to user with id ${userId} with ${sessions.length} session(s)`;
   }
 
   async processSendStaffMessagingMessage(

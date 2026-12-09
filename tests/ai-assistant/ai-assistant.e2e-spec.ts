@@ -17,7 +17,7 @@ import { TIMEOUT_KEY } from 'src/common/decorators/timeout.decorator';
 import { AnthropicService } from 'src/external-services/anthropic/anthropic.service';
 import { SlackService } from 'src/external-services/slack/slack.service';
 import { QueuesService } from 'src/queues/producers/queues.service';
-import { REDIS_CLIENT } from 'src/redis/redis.module';
+import { REDIS_CLIENT } from 'src/redis/redis.constants';
 import { UserRoles } from 'src/users/users.types';
 import { DatabaseHelper } from 'tests/database.helper';
 import { ConversationFactory } from 'tests/messaging/conversation.factory';

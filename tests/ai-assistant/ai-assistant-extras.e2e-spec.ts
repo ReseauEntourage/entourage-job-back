@@ -13,7 +13,7 @@ import { AnthropicService } from 'src/external-services/anthropic/anthropic.serv
 import { LlmMetricsService } from 'src/external-services/llm-metrics/llm-metrics.service';
 import { SlackService } from 'src/external-services/slack/slack.service';
 import { QueuesService } from 'src/queues/producers/queues.service';
-import { REDIS_CLIENT } from 'src/redis/redis.module';
+import { REDIS_CLIENT } from 'src/redis/redis.constants';
 import { tracer } from 'src/tracer';
 import { User } from 'src/users/models';
 import { UserRoles } from 'src/users/users.types';
