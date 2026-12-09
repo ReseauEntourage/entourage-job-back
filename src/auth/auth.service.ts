@@ -57,7 +57,7 @@ export class AuthService {
     const user = await this.usersService.findOneForJwtPayloadByEmail(email);
     if (user) {
       const { password: userPassword, salt: userSalt } =
-        await this.usersService.findOneComplete(user.id);
+        await this.usersService.findOneWithPassword(user.id);
 
       // An account without a password (e.g. a refered candidate who has not
       // finalized their account) can never sign in by password. Checked before

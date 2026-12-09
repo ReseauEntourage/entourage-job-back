@@ -422,6 +422,16 @@ export class UsersService {
     });
   }
 
+  /**
+   * Only what is needed to check a password: avoids the full user read (and its
+   * joins) on every sign-in.
+   */
+  async findOneWithPassword(id: string) {
+    return this.userModel.findByPk(id, {
+      attributes: ['id', 'password', 'salt'],
+    });
+  }
+
   async findOneComplete(id: string) {
     return this.userModel.findByPk(id, {
       include: UserIncludes(),
