@@ -8,6 +8,7 @@ import { QueuesModule } from 'src/queues/producers/queues.module';
 import { SessionsModule } from 'src/sessions/sessions.module';
 import { SessionsService } from 'src/sessions/sessions.service';
 import { LoginThrottleService } from 'src/throttler/login-throttle.service';
+import { ThrottlerRedisModule } from 'src/throttler/throttler-redis.module';
 import { UserProfilesModule } from 'src/user-profiles/user-profiles.module';
 import { UsersModule } from 'src/users/users.module';
 import { UsersStatsModule } from 'src/users-stats/users-stats.module';
@@ -33,6 +34,8 @@ import { PasswordPolicyModule } from './password-policy/password-policy.module';
     forwardRef(() => QueuesModule),
     ProfileGenerationModule,
     PasswordPolicyModule,
+    // LoginThrottleService needs the throttler client, in the worker too
+    ThrottlerRedisModule,
   ],
   controllers: [AuthController],
   providers: [

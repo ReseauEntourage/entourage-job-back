@@ -15,6 +15,7 @@ import {
 } from 'src/throttler/account-throttle';
 import { FailOpenThrottlerStorage } from 'src/throttler/fail-open-throttler.storage';
 import { LoginThrottleService } from 'src/throttler/login-throttle.service';
+import { createThrottlerOptions } from 'src/throttler/throttler-options';
 import { tracer } from 'src/tracer';
 
 const EMAIL = 'Someone@Example.org';
@@ -167,6 +168,29 @@ describe('Throttler', () => {
 
       expect(record.isBlocked).toBe(false);
       expect(incrementSpy).toHaveBeenCalledWith('throttler.storage_error', 1);
+    });
+  });
+
+  // The dedicated client connects lazily, so the worker opens no connection
+  describe('createThrottlerOptions', () => {
+    it('connects a client that has not connected yet (API only)', () => {
+      const connect = jest.fn().mockResolvedValue(undefined);
+      createThrottlerOptions({ status: 'wait', connect } as never);
+      expect(connect).toHaveBeenCalledTimes(1);
+    });
+
+    it('leaves an already connected client alone', () => {
+      const connect = jest.fn().mockResolvedValue(undefined);
+      createThrottlerOptions({ status: 'ready', connect } as never);
+      expect(connect).not.toHaveBeenCalled();
+    });
+
+    it('does not fail the startup when Redis is down', async () => {
+      const connect = jest.fn().mockRejectedValue(new Error('ECONNREFUSED'));
+      expect(() =>
+        createThrottlerOptions({ status: 'wait', connect } as never)
+      ).not.toThrow();
+      await Promise.resolve();
     });
   });
 });

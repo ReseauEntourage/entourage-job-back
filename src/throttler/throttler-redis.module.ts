@@ -1,17 +1,19 @@
 import { Global, Module } from '@nestjs/common';
 import Redis from 'ioredis';
-import { getRedisOptions } from 'src/app.module';
 import {
   REDIS_CLIENT,
   THROTTLER_REDIS_CLIENT,
 } from 'src/redis/redis.constants';
+import { getRedisOptions } from 'src/redis/redis.options';
 
 /**
  * Dedicated client of the throttler, which runs on every request. The shared
  * client waits for Redis forever (maxRetriesPerRequest: null, offline queue,
  * needed by BullMQ): used by the global guard, a Redis outage would hang the
  * whole API. This one fails fast, so the storage lets requests through.
- * Imported by the API only: the worker opens no extra connection.
+ * It connects lazily: the worker also loads it (AuthModule needs it) but
+ * never sends a command, so it opens no extra connection; the API connects
+ * it at startup (createThrottlerOptions).
  */
 export const createThrottlerRedisClient = () => {
   const options = getRedisOptions();
@@ -26,6 +28,7 @@ export const createThrottlerRedisClient = () => {
     maxRetriesPerRequest: 1,
     commandTimeout: 500,
     connectTimeout: 2000,
+    lazyConnect: true,
   });
 
   // One log per outage, not one per reconnection attempt

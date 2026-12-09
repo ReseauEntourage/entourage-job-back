@@ -4,7 +4,6 @@ import { ConfigModule } from '@nestjs/config';
 import { APP_GUARD, APP_INTERCEPTOR } from '@nestjs/core';
 import { SequelizeModuleOptions, SequelizeModule } from '@nestjs/sequelize';
 import { ThrottlerModule, ThrottlerGuard } from '@nestjs/throttler';
-import { RedisOptions } from 'ioredis';
 import { PoolOptions } from 'sequelize';
 import { BusinessSectorsModule } from 'src/business-sectors/business-sectors.module';
 import { ContractsModule } from 'src/contracts/contracts.module';
@@ -67,24 +66,7 @@ const ENV = `${process.env.NODE_ENV}`;
 
 const getParsedURI = (uri: string) => new URL(uri);
 
-export function getRedisOptions(): Partial<RedisOptions> {
-  if (ENV === 'dev-test' || ENV === 'test') {
-    return {};
-  }
-  const redisUri = process.env.REDIS_TLS_URL || process.env.REDIS_URL;
-  const { port, hostname, password } = getParsedURI(redisUri);
-  return {
-    port: parseInt(port),
-    host: hostname,
-    password: password,
-    tls: process.env.DEBUG_JOBS
-      ? undefined
-      : {
-          rejectUnauthorized: false,
-          requestCert: true,
-        },
-  };
-}
+export { getRedisOptions } from './redis/redis.options';
 
 export function getSequelizeOptions(
   pool?: PoolOptions

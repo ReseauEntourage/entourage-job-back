@@ -1,9 +1,8 @@
 import { Module, Global } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import Redis from 'ioredis';
-import { getRedisOptions } from '../app.module';
-
 import { REDIS_CLIENT } from './redis.constants';
+import { getRedisOptions } from './redis.options';
 
 export { REDIS_CLIENT };
 export const REDIS_OPTIONS = 'REDIS_OPTIONS';
