@@ -474,32 +474,24 @@ export class WorkQueueProcessor extends WorkerHost {
       return `Skipped staff messaging message: addressee with email ${addresseeEmail} not found`;
     }
 
-    const staffContactEmail = addressee.staffContact.entourageProEmail;
-    if (!staffContactEmail) {
+    // The zone referent is an Entourage Pro account: the message is sent from it
+    const staffContact = addressee.staffContact;
+    if (!staffContact?.userId) {
       this.logger.error(
-        `No staff contact email found for user with email ${addresseeEmail}, zone: ${addressee.zone}`
+        `No staff contact account found for user with email ${addresseeEmail}, zone: ${addressee.zone}`
       );
       throw new Error(
-        `No staff contact email found for user with email ${addresseeEmail}, zone: ${addressee.zone}`
+        `No staff contact account found for user with email ${addresseeEmail}, zone: ${addressee.zone}`
       );
     }
-    const staffContactEpUser =
-      await this.usersService.findOneByMail(staffContactEmail);
-    if (!staffContactEpUser) {
-      this.logger.error(
-        `Staff contact with email ${staffContactEmail} not found for user with email ${addresseeEmail}, zone: ${addressee.zone}`
-      );
-      throw new Error(
-        `Staff contact with email ${staffContactEmail} not found for user with email ${addresseeEmail}, zone: ${addressee.zone}`
-      );
-    }
+    const staffContactEmail = staffContact.accountEmail;
 
     await this.messagingService.createMessageWithConversation(
       {
         content: message,
         participantIds: [addressee.id],
       },
-      staffContactEpUser.id
+      staffContact.userId
     );
     return `Message sent from staff member with email ${staffContactEmail} to user with email ${addresseeEmail}`;
   }

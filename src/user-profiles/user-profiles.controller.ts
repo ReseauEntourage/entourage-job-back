@@ -43,6 +43,7 @@ import {
 import { isEntourageAdmin, isRoleIncluded } from 'src/users/users.utils';
 import { toArray } from 'src/utils/misc';
 import { isUuid } from 'src/utils/misc/isUuid';
+import { ZoneReferentsService } from 'src/zone-referents/zone-referents.service';
 import { UpdateCoachUserProfileDto } from './dto';
 import { generatePublicProfileDto } from './dto/public-profile.dto';
 import { ReportAbuseUserProfileDto } from './dto/report-abuse-user-profile.dto';
@@ -68,7 +69,8 @@ export class UserProfilesController {
     private readonly userProfileRecommendationsService: UserProfileRecommendationsService,
     private readonly userProfileMediaService: UserProfileMediaService,
     private readonly userProfileAnalyticsService: UserProfileAnalyticsService,
-    private readonly userProfileModerationService: UserProfileModerationService
+    private readonly userProfileModerationService: UserProfileModerationService,
+    private readonly zoneReferentsService: ZoneReferentsService
   ) {}
 
   @ApiBearerAuth()
@@ -258,6 +260,9 @@ export class UserProfilesController {
     if (!profileImage) {
       throw new InternalServerErrorException();
     }
+
+    // The contact shown to users follows the picture of a referent account
+    await this.zoneReferentsService.notifyAccountChanged(userId);
 
     return profileImage.key;
   }

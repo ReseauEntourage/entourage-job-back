@@ -42,6 +42,7 @@ import { UsersModule } from 'src/users/users.module';
 import { UsersCreationModule } from 'src/users-creation/users-creation.module';
 import { UsersDeletionModule } from 'src/users-deletion/users-deletion.module';
 import { VersionModule } from 'src/version/version.module';
+import { ZoneReferentsModule } from 'src/zone-referents/zone-referents.module';
 import { AuthTestingModule } from './auth/auth-testing.module';
 import { BusinessSectorsTestingModule } from './business-sectors/business-sectors-testing.module';
 import { CompaniesTestingModule } from './companies/companies-testing.module';
@@ -108,6 +109,7 @@ import { UsersTestingModule } from './users/users-testing.module';
     UsersCreationModule,
     UsersDeletionModule,
     CompaniesModule,
+    ZoneReferentsModule,
     ExternalCvsModule,
     ElearningModule,
     RecruitementAlertsModule,

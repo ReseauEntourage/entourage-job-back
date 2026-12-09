@@ -1080,17 +1080,17 @@ describe('WorkQueueProcessor', () => {
       usersService.findOneByMailWithRelations.mockResolvedValue({
         id: 'addressee-1',
         zone: 'Paris',
-        staffContact: { entourageProEmail: 'staff@entourage.social' },
+        staffContact: {
+          userId: 'staff-1',
+          accountEmail: 'staff@entourage.social',
+        },
       });
-      usersService.findOneByMail.mockResolvedValue({ id: 'staff-1' });
 
       const result = await processor.processSendStaffMessagingMessage(
         job(Jobs.SEND_STAFF_MESSAGING_MESSAGE, data)
       );
 
-      expect(usersService.findOneByMail).toHaveBeenCalledWith(
-        'staff@entourage.social'
-      );
+      expect(usersService.findOneByMail).not.toHaveBeenCalled();
       expect(
         messagingService.createMessageWithConversation
       ).toHaveBeenCalledWith(
@@ -1114,35 +1114,22 @@ describe('WorkQueueProcessor', () => {
       ).not.toHaveBeenCalled();
     });
 
-    it('fails when the addressee zone has no staff contact email', async () => {
-      const { processor, usersService } = build();
-      usersService.findOneByMailWithRelations.mockResolvedValue({
-        id: 'addressee-1',
-        zone: 'Paris',
-        staffContact: { entourageProEmail: null },
-      });
-
-      await expect(
-        processor.processSendStaffMessagingMessage(
-          job(Jobs.SEND_STAFF_MESSAGING_MESSAGE, data)
-        )
-      ).rejects.toThrow('No staff contact email found');
-    });
-
-    it('fails when the staff contact has no account', async () => {
+    it('fails when the staff contact of the addressee zone has no account', async () => {
       const { processor, usersService, messagingService } = build();
       usersService.findOneByMailWithRelations.mockResolvedValue({
         id: 'addressee-1',
         zone: 'Paris',
-        staffContact: { entourageProEmail: 'staff@entourage.social' },
+        staffContact: {
+          userId: undefined,
+          accountEmail: 'staff@entourage.social',
+        },
       });
-      usersService.findOneByMail.mockResolvedValue(null);
 
       await expect(
         processor.processSendStaffMessagingMessage(
           job(Jobs.SEND_STAFF_MESSAGING_MESSAGE, data)
         )
-      ).rejects.toThrow('Staff contact with email staff@entourage.social');
+      ).rejects.toThrow('No staff contact account found');
       expect(
         messagingService.createMessageWithConversation
       ).not.toHaveBeenCalled();
