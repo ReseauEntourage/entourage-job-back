@@ -1,3 +1,4 @@
+import { randomUUID } from 'crypto';
 import {
   Inject,
   Injectable,
@@ -56,6 +57,9 @@ export class ZoneReferentsRegistry implements OnModuleInit, OnModuleDestroy {
 
   private reloadInterval: NodeJS.Timeout | null = null;
 
+  // Identifies the messages this process published itself
+  private readonly processId = randomUUID();
+
   constructor(
     @InjectModel(ZoneReferent)
     private readonly zoneReferentModel: typeof ZoneReferent,
@@ -71,12 +75,24 @@ export class ZoneReferentsRegistry implements OnModuleInit, OnModuleDestroy {
 
     // A connection in subscriber mode cannot send other commands
     this.subscriber = this.redisClient.duplicate();
-    this.subscriber.on('message', (channel: string) => {
-      if (channel === ZONE_REFERENTS_CHANGED_CHANNEL) {
+    this.subscriber.on('message', (channel: string, sender: string) => {
+      // This process already reloaded before publishing
+      if (
+        channel === ZONE_REFERENTS_CHANGED_CHANNEL &&
+        sender !== this.processId
+      ) {
         this.reloadSafely();
       }
     });
-    await this.subscriber.subscribe(ZONE_REFERENTS_CHANGED_CHANNEL);
+    // Not awaited: with Redis down at startup, the API and the worker still
+    // start, and the periodic reload keeps the registry up to date
+    this.subscriber
+      .subscribe(ZONE_REFERENTS_CHANGED_CHANNEL)
+      .catch((error: unknown) =>
+        this.logger.error(
+          `Failed to subscribe to ${ZONE_REFERENTS_CHANGED_CHANNEL}: ${error}`
+        )
+      );
 
     this.reloadInterval = setInterval(
       () => this.reloadSafely(),
@@ -97,9 +113,20 @@ export class ZoneReferentsRegistry implements OnModuleInit, OnModuleDestroy {
     }
   }
 
-  /** Asks every process (this one included) to reload its registry. */
+  /**
+   * Reloads this process, then asks the other processes to reload. The
+   * publication is not awaited: if Redis is down, they catch up on their
+   * periodic reload.
+   */
   async publishChange() {
-    await this.redisClient.publish(ZONE_REFERENTS_CHANGED_CHANNEL, 'changed');
+    await this.reload();
+    this.redisClient
+      .publish(ZONE_REFERENTS_CHANGED_CHANNEL, this.processId)
+      .catch((error: unknown) =>
+        this.logger.error(
+          `Failed to publish on ${ZONE_REFERENTS_CHANGED_CHANNEL}: ${error}`
+        )
+      );
   }
 
   async reload() {

@@ -2,18 +2,26 @@ import { INestApplication } from '@nestjs/common';
 import { getModelToken } from '@nestjs/sequelize';
 import { Test, TestingModule } from '@nestjs/testing';
 import request from 'supertest';
-import { QueueMocks, S3Mocks } from '../mocks.types';
+import { QueueMocks, S3Mocks, SlackMocks } from '../mocks.types';
+import { CompaniesService } from 'src/companies/companies.service';
 import { S3Service } from 'src/external-services/aws/s3.service';
+import {
+  resolveReferentSlackUserIds,
+  SlackService,
+} from 'src/external-services/slack/slack.service';
 import { QueuesService } from 'src/queues/producers/queues.service';
+import { REDIS_CLIENT } from 'src/redis/redis.constants';
 import { UsersService } from 'src/users/users.service';
 import { UserRoles } from 'src/users/users.types';
 import { StaffContactGroup, ZoneName } from 'src/utils/types/zones.types';
 import { ZoneReferent } from 'src/zone-referents/models';
+import { ZONE_REFERENTS_CHANGED_CHANNEL } from 'src/zone-referents/zone-referents.constants';
 import { ZoneReferentsRegistry } from 'src/zone-referents/zone-referents.registry';
 import { CompanyFactory } from 'tests/companies/company.factory';
 import { CustomTestingModule } from 'tests/custom-testing.module';
 import { DatabaseHelper } from 'tests/database.helper';
 import { QueuesServiceMock } from 'tests/queues/queues.service.mock';
+import { UserProfilesHelper } from 'tests/user-profiles/user-profiles.helper';
 import { UserFactory } from 'tests/users/user.factory';
 import { LoggedInUser, UsersHelper } from 'tests/users/users.helper';
 
@@ -34,6 +42,10 @@ describe('ZoneReferents', () => {
   let registry: ZoneReferentsRegistry;
   let zoneReferentModel: typeof ZoneReferent;
   let companyFactory: CompanyFactory;
+  let companiesService: CompaniesService;
+  let userProfilesHelper: UserProfilesHelper;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  let redisClient: any;
 
   let admin: LoggedInUser;
 
@@ -45,6 +57,8 @@ describe('ZoneReferents', () => {
       .useClass(QueuesServiceMock)
       .overrideProvider(S3Service)
       .useValue(S3Mocks)
+      .overrideProvider(SlackService)
+      .useValue(SlackMocks)
       .compile();
 
     app = moduleFixture.createNestApplication();
@@ -58,6 +72,9 @@ describe('ZoneReferents', () => {
     registry = moduleFixture.get(ZoneReferentsRegistry);
     zoneReferentModel = moduleFixture.get(getModelToken(ZoneReferent));
     companyFactory = moduleFixture.get(CompanyFactory);
+    companiesService = moduleFixture.get(CompaniesService);
+    userProfilesHelper = moduleFixture.get(UserProfilesHelper);
+    redisClient = moduleFixture.get(REDIS_CLIENT);
   });
 
   afterAll(async () => {
@@ -290,6 +307,44 @@ describe('ZoneReferents', () => {
   });
 
   describe('PUT /zone-referents/:zone/:group (more cases)', () => {
+    it('accepts two simultaneous saves of the same new line', async () => {
+      const first = await createAdmin({ firstName: 'Premier' });
+      const second = await createAdmin({ firstName: 'Second' });
+
+      const responses = await Promise.all([
+        saveLine(ZoneName.IDF, StaffContactGroup.COMPANY, first.id),
+        saveLine(ZoneName.IDF, StaffContactGroup.COMPANY, second.id),
+      ]);
+
+      expect(responses.map(({ status }) => status)).toEqual([200, 200]);
+      expect(
+        await zoneReferentModel.count({
+          where: { zone: ZoneName.IDF, group: StaffContactGroup.COMPANY },
+        })
+      ).toBe(1);
+    });
+
+    it('follows a new picture of the referent account', async () => {
+      const referent = await usersHelper.createLoggedInUser({
+        role: UserRoles.ADMIN,
+      });
+      await saveLine(ZoneName.AURA, StaffContactGroup.COACH, referent.user.id);
+      expect(
+        registry.resolve(ZoneName.AURA, StaffContactGroup.COACH)?.hasPicture
+      ).toBe(false);
+
+      const upload = await request(server)
+        .post('/users/me/profile/image')
+        .set('authorization', `Bearer ${referent.token}`)
+        .set('Content-Type', 'multipart/form-data')
+        .attach('profileImage', userProfilesHelper.getTestImagePath());
+
+      expect(upload.status).toBe(201);
+      const contact = registry.resolve(ZoneName.AURA, StaffContactGroup.COACH);
+      expect(contact?.hasPicture).toBe(true);
+      expect(contact?.img).not.toContain(PLACEHOLDER);
+    });
+
     it('refuses an empty contact email', async () => {
       const referent = await createAdmin();
       const response = await saveLine(
@@ -377,7 +432,11 @@ describe('ZoneReferents', () => {
         registry.isConfirmed(ZoneName.BRETAGNE, StaffContactGroup.COMPANY)
       ).toBe(false);
 
-      await registry.publishChange();
+      // Published by another process of the API or the worker
+      await redisClient.publish(
+        ZONE_REFERENTS_CHANGED_CHANNEL,
+        'another-process'
+      );
       await new Promise((resolve) => setTimeout(resolve, 200));
 
       expect(
@@ -385,10 +444,66 @@ describe('ZoneReferents', () => {
       ).toMatchObject({ userId: referent.id, name: 'Sasha' });
     });
 
+    it('reloads its own process before publishing a change', async () => {
+      const referent = await createAdmin({ firstName: 'Noa' });
+      await zoneReferentModel.create({
+        zone: ZoneName.BRETAGNE,
+        group: StaffContactGroup.COACH,
+        userId: referent.id,
+        contactEmail: 'rennes@entourage-pro.fr',
+      });
+
+      await registry.publishChange();
+
+      expect(
+        registry.resolve(ZoneName.BRETAGNE, StaffContactGroup.COACH)
+      ).toMatchObject({ userId: referent.id, name: 'Noa' });
+    });
+
     it('falls back to the legacy contact for a line never saved', () => {
       const contact = registry.resolve(ZoneName.IDF, StaffContactGroup.REFERER);
       expect(contact?.name).toBeTruthy();
       expect(contact?.img).toBeTruthy();
+    });
+  });
+
+  describe('consumers of a saved line', () => {
+    beforeEach(() => {
+      (SlackMocks.getUserIdByEmail as jest.Mock).mockReset();
+      (SlackMocks.getUserIdByEmail as jest.Mock).mockImplementation(
+        async (email: string) => `U-${email}`
+      );
+    });
+
+    it('tags the account of the referent in the moderation alerts', async () => {
+      const referent = await createAdmin({ email: 'referente@example.org' });
+      await saveLine(ZoneName.IDF, StaffContactGroup.CANDIDATE, referent.id);
+      const candidate = await userFactory.create({
+        role: UserRoles.CANDIDATE,
+        zone: ZoneName.IDF,
+      });
+
+      const ids = await resolveReferentSlackUserIds(
+        [await usersService.findOneWithRelations(candidate.id)],
+        SlackMocks.getUserIdByEmail as (email: string) => Promise<string>
+      );
+
+      expect(ids).toEqual(['U-referente@example.org']);
+    });
+
+    it('tags the company referent when a company is created (EN-9699)', async () => {
+      const referent = await createAdmin({ email: 'entreprises@example.org' });
+      await saveLine(ZoneName.IDF, StaffContactGroup.COMPANY, referent.id);
+      const creator = await userFactory.create({
+        role: UserRoles.COACH,
+        zone: ZoneName.IDF,
+      });
+
+      await companiesService.create({ name: 'Boulangerie Test' }, creator);
+
+      expect(SlackMocks.getUserIdByEmail).toHaveBeenCalledWith(
+        'entreprises@example.org'
+      );
     });
   });
 

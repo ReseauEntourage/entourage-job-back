@@ -5,7 +5,7 @@ import {
   Logger,
 } from '@nestjs/common';
 import { InjectModel } from '@nestjs/sequelize';
-import { Op } from 'sequelize';
+import { Op, UniqueConstraintError } from 'sequelize';
 import { UserProfile } from 'src/user-profiles/models';
 import { User } from 'src/users/models';
 import { UserRoles } from 'src/users/users.types';
@@ -149,13 +149,24 @@ export class ZoneReferentsService {
         updatedById,
       });
     } else {
-      await this.zoneReferentModel.create({
-        zone,
-        group,
-        userId: referent.id,
-        contactEmail,
-        updatedById,
-      });
+      try {
+        await this.zoneReferentModel.create({
+          zone,
+          group,
+          userId: referent.id,
+          contactEmail,
+          updatedById,
+        });
+      } catch (error) {
+        // Another admin created the same line meanwhile: the last save wins
+        if (!(error instanceof UniqueConstraintError)) {
+          throw error;
+        }
+        await this.zoneReferentModel.update(
+          { userId: referent.id, contactEmail, updatedById },
+          { where: { zone, group } }
+        );
+      }
     }
 
     this.logger.log(
@@ -164,7 +175,6 @@ export class ZoneReferentsService {
         `contact ${previous?.contactEmail ?? '(fallback)'} → ${contactEmail}`
     );
 
-    await this.registry.reload();
     await this.registry.publishChange();
 
     const lines = await this.findAll();
@@ -258,7 +268,6 @@ export class ZoneReferentsService {
   async notifyAccountChanged(userId: string) {
     const count = await this.zoneReferentModel.count({ where: { userId } });
     if (count > 0) {
-      await this.registry.reload();
       await this.registry.publishChange();
     }
   }
