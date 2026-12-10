@@ -401,7 +401,7 @@ importers:
         version: 13.15.35
       voyageai:
         specifier: ^0.6.0
-        version: 0.6.0
+        version: 0.6.1
     devDependencies:
       '@faker-js/faker':
         specifier: ^10.0.0
@@ -5087,11 +5087,11 @@ packages:
     resolution: {integrity: sha512-BNGbWLfd0eUPabhkXUVm0j8uuvREyTh5ovRa/dyow/BqAbZJyC+5fU+IzQOzmAKzYqYRAISoRhdQr3eIZ/PXqg==}
     engines: {node: '>= 0.8'}
 
-  voyageai@0.6.0:
-    resolution: {integrity: sha512-a0xS5j8FpkQFjab6i1STB5VoNKE9fO0n6uRWvnvk/xNz3bEJyfmiYWcfqE0yUi4gKfJQnBiYr/iG/cmo191Fcw==}
+  voyageai@0.6.1:
+    resolution: {integrity: sha512-e/rzDXMUnlhE916Mlj92VEqnLAmh9uH38+/YQ8vMfobA2lDywH+5nQ8f0Xa2VyxhJa4GHM54vLuSKGOVHAeuyA==}
     engines: {node: '>=18.0.0'}
     peerDependencies:
-      '@huggingface/transformers': ^3.8.0
+      '@huggingface/transformers': ^3.8.0 || ^4.0.0
       node-llama-cpp: ^3.22.3
       onnxruntime-node: '>=1.17.0'
     peerDependenciesMeta:
@@ -10322,7 +10322,7 @@ snapshots:
 
   vary@1.1.2: {}
 
-  voyageai@0.6.0:
+  voyageai@0.6.1:
     dependencies:
       node-fetch: 2.7.0
     transitivePeerDependencies:
