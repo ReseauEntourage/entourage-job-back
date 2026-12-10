@@ -87,7 +87,13 @@ The full e2e suite takes several minutes — run it in the background (long time
 rather than blocking on a short foreground command.
 
 This workaround is specific to Docker-less remote sessions. When Docker *is* available,
-`pnpm test:e2e:docker -- <path-to-spec>` runs the suite against `db-test`.
+prefer `pnpm test:e2e:local -- --testPathPatterns=<dir>` for one file or a few: it keeps
+Postgres in the `db-test` container but runs Jest on the host (no Node container, no
+install, no database drop; see `scripts/test-e2e-local.sh`). `pnpm test:e2e:docker -- <path-to-spec>`
+remains the full, from-scratch run.
+
+Outside production, `getSequelizeOptions` turns Postgres JIT off (`-c jit=off`): keep it,
+JIT compilation of the wide user reads made the suite several times slower.
 
 ## Cross-repo workflow
 

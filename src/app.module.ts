@@ -87,6 +87,13 @@ export function getSequelizeOptions(
     synchronize: false,
     logging: false,
     pool,
+    // On the test databases, Postgres' JIT compilation costs far more than it saves on
+    // the wide user reads (tens of ms per query): turn it off for every session of the
+    // pool. Other environments keep the server's own setting, and the startup
+    // parameter would be refused by a connection pooler such as PgBouncer.
+    ...(ENV === 'dev-test' || ENV === 'test'
+      ? { dialectOptions: { options: '-c jit=off' } }
+      : {}),
   };
 }
 
