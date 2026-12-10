@@ -137,4 +137,37 @@ describe('Revisions', () => {
     const revisions = await findRevisions(user.id);
     expect(revisions).toHaveLength(1);
   });
+
+  it('records the deletion of a user, with its last state', async () => {
+    const user = await userFactory.create({ firstName: 'Camille' });
+
+    const instance = await User.findByPk(user.id);
+    await instance.destroy();
+
+    const revisions = await findRevisions(user.id);
+
+    expect(revisions.map((revision) => revision.operation)).toEqual([
+      'create',
+      'destroy',
+    ]);
+    const deletion = revisions[1];
+    expect(deletion.revision).toBe(2);
+    // The last state of the user is kept in the history
+    expect(deletion.document).toEqual(
+      expect.objectContaining({ firstName: 'Camille' })
+    );
+    // The instance is read just before the deletion, with no previous state: each
+    // field of its last state is recorded as a change of the deletion revision
+    const changes = deletion.revisionsChanges;
+    expect(changes.length).toBeGreaterThan(1);
+    expect(new Set(changes.map((change) => change.path)).size).toBe(
+      changes.length
+    );
+    changes.forEach((change) => {
+      expect(change.revisionId).toBe(deletion.id);
+    });
+    expect(
+      changes.find((change) => change.path === 'firstName').document
+    ).toEqual(expect.objectContaining({ path: ['firstName'], rhs: 'Camille' }));
+  });
 });
