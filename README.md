@@ -328,10 +328,28 @@ ISC — voir [LICENSE](LICENSE).
 
 ## Worktrees Orca : ports et bases isolés
 
-À la création d'un worktree, `orca.yaml` lance [scripts/orca-worktree-env.sh](scripts/orca-worktree-env.sh), qui attribue un **slot** (1–99) à la branche, enregistré dans `~/.entourage-orca-port-slots` (partagé avec `entourage-job-front` : même branche = même slot, donc le front pointe vers le bon back). Le script écrit dans `.env` :
+À la création d'un worktree, `orca.yaml` lance [scripts/orca-worktree-env.sh](scripts/orca-worktree-env.sh), qui attribue un **slot** (1–99) au worktree, enregistré dans `~/.entourage-orca-port-slots`. Le registre est partagé avec `entourage-job-front` et `entourage-assistant-api` via [scripts/orca-slots.sh](scripts/orca-slots.sh), un fichier identique dans les trois repos (à modifier dans les trois) : même clé = même slot, donc le front et l'assistant pointent vers le bon back. La clé est la branche ; les worktrees préparés par `entourage-specs` (`tools/orca-setup.sh`) passent `ORCA_PORT_KEY=specs:<nom du worktree>`. Le script écrit dans `.env` :
 
 - `PORT` (API) = 5000+slot, `WORKER_PORT` = 5100+slot, `FRONT_URL` / `LINKEDIN_REDIRECT_URI` → front en 4000+slot ;
-- `COMPOSE_PROJECT_NAME` + `CONTAINER_PREFIX` : chaque worktree a sa propre stack Docker (conteneurs, réseau, volumes → **base de données dédiée**, y compris `db-test`) ;
-- ports hôte Postgres 6000+slot, Redis 6100+slot, db-test 6200+slot, Datadog 6300/6400+slot.
+- `COMPOSE_PROJECT_NAME` + `CONTAINER_PREFIX` : chaque worktree a sa propre stack Docker (conteneurs, réseau, volumes → **base de données dédiée**, y compris `db-test`), y compris quand `docker compose` est lancé depuis un lien symbolique ;
+- ports hôte Postgres 6000+slot, Redis 6100+slot, db-test 6200+slot, Datadog 6300/6400+slot ;
+- `PG_SHARED_BUFFERS=256MB` : moins de mémoire pour Postgres que dans le checkout principal (3GB), car plusieurs stacks partagent la VM Docker.
+
+**Aucun conteneur ne démarre à la création** : la stack démarre à la demande (`pnpm api:dev:docker`, `pnpm test:e2e:docker`…). La base de dev d'un nouveau worktree est vide ; au premier lancement : `docker compose exec api pnpm db:migrate`, puis `docker compose exec api pnpm db:seed`.
 
 Le checkout principal garde les ports par défaut. Dans un worktree, les conteneurs sont préfixés : `docker exec wt<slot>-api pnpm db:migrate` (ou `docker compose exec api …`). Les scripts `api:dev:local` et `worker:dev:local` (hors Docker) ont `localhost:5432` (Postgres) et `localhost:6379` (Redis) écrits en dur dans `package.json` : `DB_HOST_PORT` et `REDIS_HOST_PORT` ne changent que les ports publiés par Docker, pas ces URL. Dans un worktree, lancer plutôt l'API via Docker, ou passer à la main `DATABASE_URL` / `REDIS_URL` avec les ports décalés.
+
+### Datadog
+
+L'agent Datadog local ne démarre plus par défaut (profil compose `datadog`), dans le checkout principal comme dans les worktrees. Pour l'activer : `docker compose --profile datadog up` (ou `COMPOSE_PROFILES=datadog` dans l'environnement).
+
+### Nettoyage à la suppression
+
+À la suppression du worktree, Orca lance [scripts/orca-worktree-cleanup.sh](scripts/orca-worktree-cleanup.sh) (`scripts.archive` de `orca.yaml`) : `docker compose down --volumes` du projet du worktree, arrêt des processus restés à l'écoute sur les ports du slot (jamais ceux de Docker), puis libération du slot. Le script ne fait jamais échouer la suppression ; il est relançable à la main, par exemple si Docker était arrêté :
+
+```bash
+sh scripts/orca-worktree-cleanup.sh                 # tout retirer
+sh scripts/orca-worktree-cleanup.sh --keep-volumes  # arrêter les conteneurs, garder volumes et slot
+```
+
+Les slots attribués avant ce nettoyage ne sont jamais libérés : purger à la main les lignes de `~/.entourage-orca-port-slots` dont le worktree n'existe plus (`git worktree list`).
