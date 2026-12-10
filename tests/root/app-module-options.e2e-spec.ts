@@ -58,8 +58,8 @@ describe('app.module connection options', () => {
       expect(getSequelizeOptions({ max: 10 }).pool).toEqual({ max: 10 });
     });
 
-    it('turns Postgres JIT off outside production', () => {
-      for (const env of ['dev-test', 'test', 'development']) {
+    it('turns Postgres JIT off in the test environments', () => {
+      for (const env of ['dev-test', 'test']) {
         const { getSequelizeOptions } = loadAppModule({ NODE_ENV: env });
         expect(getSequelizeOptions().dialectOptions).toEqual({
           options: '-c jit=off',
@@ -67,9 +67,11 @@ describe('app.module connection options', () => {
       }
     });
 
-    it('keeps the server JIT setting in production', () => {
-      const { getSequelizeOptions } = loadAppModule({ NODE_ENV: 'production' });
-      expect(getSequelizeOptions().dialectOptions).toBeUndefined();
+    it('keeps the server JIT setting outside the test environments', () => {
+      for (const env of ['production', 'development', 'staging']) {
+        const { getSequelizeOptions } = loadAppModule({ NODE_ENV: env });
+        expect(getSequelizeOptions().dialectOptions).toBeUndefined();
+      }
     });
 
     it('fails on a malformed DATABASE_URL, as soon as the module is loaded', () => {
