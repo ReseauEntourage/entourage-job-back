@@ -13,6 +13,7 @@ import { UserProfileRecommendationsService } from 'src/user-profile-recommendati
 import { UserProfilesService } from 'src/user-profiles/user-profiles.service';
 import { UsersService } from 'src/users/users.service';
 import { UsersDeletionService } from 'src/users-deletion/users-deletion.service';
+import { ZoneReferentsService } from 'src/zone-referents/zone-referents.service';
 
 type CronTasksProcessorDeps = {
   usersService: UsersService;
@@ -29,6 +30,7 @@ type CronTasksProcessorDeps = {
   slackService: SlackService;
   helpGroupsDigestService: HelpGroupsDigestService;
   notificationsService: NotificationsService;
+  zoneReferentsService: ZoneReferentsService;
 };
 
 /**
@@ -59,6 +61,9 @@ export function buildCronTasksProcessor(
     slackService: {} as never,
     helpGroupsDigestService: {} as never,
     notificationsService: {} as never,
+    zoneReferentsService: {
+      getReferentUserIds: async () => [] as string[],
+    } as never,
     ...overrides,
   };
 
@@ -76,6 +81,7 @@ export function buildCronTasksProcessor(
     deps.salesforceService,
     deps.slackService,
     deps.helpGroupsDigestService,
-    deps.notificationsService
+    deps.notificationsService,
+    deps.zoneReferentsService
   );
 }

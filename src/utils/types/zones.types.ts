@@ -31,9 +31,16 @@ export enum StaffContactGroup {
   CANDIDATE = 'candidate',
   COACH = 'coach',
   COMPANY = 'company',
+  REFERER = 'referer',
 }
 
-export type InternalStaffContact = {
+/**
+ * Hard-coded staff contact of `Zones` (`zones.ts`), read from the
+ * `STAFF_CONTACT_*` environment variables. Only used as the fallback of a
+ * zone referent line not yet saved by an admin; to be removed once every
+ * line is confirmed in production.
+ */
+export type LegacyStaffContact = {
   email: string;
   entourageProEmail: string;
   img: string;
@@ -41,16 +48,32 @@ export type InternalStaffContact = {
   slackEmail: string;
 };
 
-export type PublicStaffContact = Omit<
-  InternalStaffContact,
-  'slackEmail' | 'entourageProEmail'
->;
+/**
+ * Staff contact served for a zone and a group: the admin account chosen as
+ * referent in the back office, or the legacy configuration as a fallback.
+ */
+export type InternalStaffContact = {
+  // Referent account; may be missing for a fallback whose account is unknown
+  userId?: string;
+  name: string;
+  // Always a URL: the profile picture, or the default image without one
+  img: string;
+  hasPicture: boolean;
+  // Contact email shown to the members (a generic address in practice)
+  email: string;
+  // Email of the referent account, used to find them on Slack
+  accountEmail: string;
+};
+
+export type PublicStaffContact = Omit<InternalStaffContact, 'accountEmail'>;
 
 export type Zone = {
   name: ZoneName;
   sfLocalBranchNames: SfLocalBranchName[];
   staffContact: {
-    [key in StaffContactGroup]: InternalStaffContact;
+    [
+      key in Exclude<StaffContactGroup, StaffContactGroup.REFERER>
+    ]: LegacyStaffContact;
   };
   suffix: ZoneSuffix;
 };

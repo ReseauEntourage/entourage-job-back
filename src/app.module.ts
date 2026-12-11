@@ -67,6 +67,7 @@ const ENV = `${process.env.NODE_ENV}`;
 const getParsedURI = (uri: string) => new URL(uri);
 
 export { getRedisOptions } from './redis/redis.options';
+import { ZoneReferentsModule } from './zone-referents/zone-referents.module';
 
 export function getSequelizeOptions(
   pool?: PoolOptions
@@ -167,6 +168,7 @@ export function getSequelizeOptions(
     FeatureFlagsModule,
     GamificationModule,
     CheckinModule,
+    ZoneReferentsModule,
     // Keep LAST: `GET /users/:id` must be registered after every static
     // `/users/...` route (see UsersByIdController).
     UsersByIdModule,

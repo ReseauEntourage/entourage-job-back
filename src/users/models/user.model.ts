@@ -54,13 +54,13 @@ import {
   WhatsappCandidateByZone,
   WhatsappCoachByZone,
 } from 'src/utils/constants/whatsapp-groups';
-import { Zones } from 'src/utils/constants/zones';
 import { HistorizedModel } from 'src/utils/types';
 import {
   type InternalStaffContact,
   StaffContactGroup,
   ZoneName,
 } from 'src/utils/types/zones.types';
+import { resolveStaffContact } from 'src/zone-referents/zone-referents.resolver';
 
 @Table({ tableName: 'Users' })
 export class User extends HistorizedModel {
@@ -293,9 +293,12 @@ export class User extends HistorizedModel {
       staffContactGroup = StaffContactGroup.COMPANY; // Use company contact for company admins
     } else if (this.role === UserRoles.CANDIDATE) {
       staffContactGroup = StaffContactGroup.CANDIDATE; // Use candidate contact for candidates
+    } else if (this.role === UserRoles.REFERER) {
+      staffContactGroup = StaffContactGroup.REFERER; // Use referer contact for referers
     }
 
-    return Zones[zone].staffContact[staffContactGroup];
+    // Served by the zone referents registry, with the legacy configuration as a fallback
+    return resolveStaffContact(zone, staffContactGroup);
   }
 
   @Column(DataType.VIRTUAL)
