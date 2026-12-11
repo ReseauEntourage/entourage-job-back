@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   Body,
   Controller,
   Get,
@@ -13,7 +14,28 @@ import { UserPayload } from 'src/auth/guards';
 import { UserPermissions, UserPermissionsGuard } from 'src/users/guards';
 import { Permissions } from 'src/users/users.types';
 import { UpdateZoneReferentDto } from './dto';
-import { ZoneReferentsService } from './zone-referents.service';
+import {
+  ZoneReferentErrorCodes,
+  ZoneReferentsService,
+} from './zone-referents.service';
+
+// Names the faulty field with an explicit code, so that the back office
+// does not depend on the default messages of class-validator
+const updateValidationPipe = new ValidationPipe({
+  whitelist: true,
+  forbidNonWhitelisted: true,
+  exceptionFactory: (errors) => {
+    const messages = errors.flatMap(({ constraints }) =>
+      Object.values(constraints ?? {})
+    );
+    return new BadRequestException({
+      error: errors.some(({ property }) => property === 'contactEmail')
+        ? ZoneReferentErrorCodes.INVALID_CONTACT_EMAIL
+        : ZoneReferentErrorCodes.INVALID_REFERENT,
+      message: messages,
+    });
+  },
+});
 
 /**
  * Back office page « Référents », reserved to Entourage admins.
@@ -46,7 +68,7 @@ export class ZoneReferentsController {
   async update(
     @Param('zone') zone: string,
     @Param('group') group: string,
-    @Body(new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true }))
+    @Body(updateValidationPipe)
     dto: UpdateZoneReferentDto,
     @UserPayload('id') adminId: string
   ) {

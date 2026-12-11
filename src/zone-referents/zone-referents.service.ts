@@ -26,6 +26,10 @@ import { ZoneReferentsRegistry } from './zone-referents.registry';
 
 export const ZoneReferentErrorCodes = {
   REFERENT_ACCOUNT: 'REFERENT_ACCOUNT',
+  // 400: the line, the referent or the contact email of a save
+  UNKNOWN_LINE: 'UNKNOWN_LINE',
+  INVALID_REFERENT: 'INVALID_REFERENT',
+  INVALID_CONTACT_EMAIL: 'INVALID_CONTACT_EMAIL',
 } as const;
 
 const ADMIN_SEARCH_LIMIT = 20;
@@ -124,18 +128,25 @@ export class ZoneReferentsService {
     updatedById: string
   ) {
     if (!ZONE_REFERENT_ZONES.includes(zone as ZoneName)) {
-      throw new BadRequestException(`Unknown zone ${zone}`);
+      throw new BadRequestException({
+        error: ZoneReferentErrorCodes.UNKNOWN_LINE,
+        message: `Unknown zone ${zone}`,
+      });
     }
     if (!ZONE_REFERENT_GROUPS.includes(group as StaffContactGroup)) {
-      throw new BadRequestException(`Unknown group ${group}`);
+      throw new BadRequestException({
+        error: ZoneReferentErrorCodes.UNKNOWN_LINE,
+        message: `Unknown group ${group}`,
+      });
     }
     const referent = await this.userModel.findByPk(dto.userId, {
       attributes: ['id', 'role'],
     });
     if (!referent || referent.role !== UserRoles.ADMIN) {
-      throw new BadRequestException(
-        'The referent must be an active admin account'
-      );
+      throw new BadRequestException({
+        error: ZoneReferentErrorCodes.INVALID_REFERENT,
+        message: 'The referent must be an active admin account',
+      });
     }
 
     const previous = await this.zoneReferentModel.findOne({

@@ -217,6 +217,7 @@ describe('ZoneReferents', () => {
       );
 
       expect(response.status).toBe(400);
+      expect(response.body.error).toBe('INVALID_REFERENT');
     });
 
     it('refuses an unknown zone or group and an invalid email', async () => {
@@ -238,8 +239,11 @@ describe('ZoneReferents', () => {
       );
 
       expect(unknownZone.status).toBe(400);
+      expect(unknownZone.body.error).toBe('UNKNOWN_LINE');
       expect(unknownGroup.status).toBe(400);
+      expect(unknownGroup.body.error).toBe('UNKNOWN_LINE');
       expect(invalidEmail.status).toBe(400);
+      expect(invalidEmail.body.error).toBe('INVALID_CONTACT_EMAIL');
     });
   });
 
@@ -355,6 +359,7 @@ describe('ZoneReferents', () => {
       );
 
       expect(response.status).toBe(400);
+      expect(response.body.error).toBe('INVALID_CONTACT_EMAIL');
     });
 
     it('accepts the same person on two lines', async () => {
