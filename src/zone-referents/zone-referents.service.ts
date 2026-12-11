@@ -30,6 +30,8 @@ export const ZoneReferentErrorCodes = {
   UNKNOWN_LINE: 'UNKNOWN_LINE',
   INVALID_REFERENT: 'INVALID_REFERENT',
   INVALID_CONTACT_EMAIL: 'INVALID_CONTACT_EMAIL',
+  // A field the body does not accept (e.g. an extra property)
+  INVALID_BODY: 'INVALID_BODY',
 } as const;
 
 const ADMIN_SEARCH_LIMIT = 20;

@@ -28,12 +28,15 @@ const updateValidationPipe = new ValidationPipe({
     const messages = errors.flatMap(({ constraints }) =>
       Object.values(constraints ?? {})
     );
-    return new BadRequestException({
-      error: errors.some(({ property }) => property === 'contactEmail')
-        ? ZoneReferentErrorCodes.INVALID_CONTACT_EMAIL
-        : ZoneReferentErrorCodes.INVALID_REFERENT,
-      message: messages,
-    });
+    const isInvalid = (property: string) =>
+      errors.some((error) => error.property === property);
+    let error: string = ZoneReferentErrorCodes.INVALID_BODY;
+    if (isInvalid('contactEmail')) {
+      error = ZoneReferentErrorCodes.INVALID_CONTACT_EMAIL;
+    } else if (isInvalid('userId')) {
+      error = ZoneReferentErrorCodes.INVALID_REFERENT;
+    }
+    return new BadRequestException({ error, message: messages });
   },
 });
 

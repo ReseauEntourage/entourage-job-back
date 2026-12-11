@@ -245,6 +245,30 @@ describe('ZoneReferents', () => {
       expect(invalidEmail.status).toBe(400);
       expect(invalidEmail.body.error).toBe('INVALID_CONTACT_EMAIL');
     });
+
+    it('names the faulty field of an invalid body', async () => {
+      const referent = await createAdmin();
+      const send = (body: object) =>
+        request(server)
+          .put(`/zone-referents/${encodeURIComponent(ZoneName.IDF)}/coach`)
+          .set('authorization', `Bearer ${admin.token}`)
+          .send(body);
+
+      const invalidUserId = await send({
+        userId: 'not-a-uuid',
+        contactEmail: 'a@entourage-pro.fr',
+      });
+      const extraProperty = await send({
+        userId: referent.id,
+        contactEmail: 'a@entourage-pro.fr',
+        zone: ZoneName.AURA,
+      });
+
+      expect(invalidUserId.status).toBe(400);
+      expect(invalidUserId.body.error).toBe('INVALID_REFERENT');
+      expect(extraProperty.status).toBe(400);
+      expect(extraProperty.body.error).toBe('INVALID_BODY');
+    });
   });
 
   describe('User.staffContact', () => {
