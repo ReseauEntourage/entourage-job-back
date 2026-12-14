@@ -381,6 +381,16 @@ async function main() {
       );
     }
 
+    // Le hook @AfterCreate du modèle User crée un UserProfile vide pour tout compte ; l'insertion
+    // SQL du seeder historique le saute, l'admin n'a donc pas de profil sans cette étape.
+    await exec(
+      `INSERT INTO "UserProfiles" (id, "userId", "createdAt", "updatedAt")
+       SELECT :id, u.id, :now, :now FROM "Users" u
+       WHERE u.email = :adminEmail
+         AND NOT EXISTS (SELECT 1 FROM "UserProfiles" p WHERE p."userId" = u.id)`,
+      { id: randomUUID(), adminEmail, now }
+    );
+
     const count = (list) => list.filter((a) => a.isNew).length;
     console.log(`Seed de développement terminé : ${count(created.Candidat)} candidats et ${count(created.Coach)} coachs créés.`);
     console.log(`Comptes déjà présents (mot de passe réaligné) : ${created.Candidat.length + created.Coach.length - count(created.Candidat) - count(created.Coach)}.`);
