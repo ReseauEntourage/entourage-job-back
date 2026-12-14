@@ -34,13 +34,10 @@ Le premier lancement construit l'image, installe les dépendances dans le volume
 ```bash
 docker exec api pnpm db:create   # si la base n'existe pas encore
 docker exec api pnpm db:migrate
-docker exec api pnpm db:seed     # admin + référentiels (secteurs, métiers, langues, départements…)
+docker exec api pnpm db:seed     # référentiels (secteurs, langues, contrats, départements, nudges…)
 ```
 
-Le seeder crée un compte administrateur utilisable immédiatement :
-
-> **Email** : `admin@entourage.social`
-> **Mot de passe** : `Admin123!`
+Aucun compte n'est créé par `db:seed`. Pour avoir un compte administrateur et des comptes de test, voir juste en dessous.
 
 ### Données de test (seed de développement)
 
@@ -52,7 +49,7 @@ docker exec api pnpm db:seed:dev   # après db:migrate et db:seed (référentiel
 
 > **Emails** : `candidat01@example.org` … `candidat10@example.org`, `coach01@example.org` … `coach10@example.org`
 > **Mot de passe commun** : `Mot de passe de test, ne pas réutiliser !`
-> **Admin** : `admin@entourage.social`, avec le même mot de passe commun (le seed le crée ou le répare : le seeder historique le laisse avec un email non vérifié, ce qui bloque la connexion).
+> **Admin** : `admin@entourage.social`, avec le même mot de passe commun. C'est le seul endroit où un compte admin est créé : `db:seed` n'en crée plus, et il n'existe donc aucun admin avec un mot de passe connu hors de cette commande.
 
 Ce n'est **pas** un seeder Sequelize : il vit dans [src/db/dev-seed/](src/db/dev-seed/), hors de `src/db/seeders/`, donc `pnpm db:seed` ne le joue jamais et rien ne le lance automatiquement. Il refuse de tourner si `NODE_ENV=production` ou si l'hôte de `DATABASE_URL` n'est pas local. Il est relançable sans doublon (un email déjà présent n'est pas recréé, seul son mot de passe est réaligné). Les adresses en `example.org` sont réservées : aucun mail réel ne peut partir.
 
@@ -214,7 +211,7 @@ Sequelize + `sequelize-typescript`, ~59 modèles, 175 migrations. La configurati
 pnpm db:create        # créer la base
 pnpm db:migrate       # appliquer les migrations
 pnpm db:migrate:undo  # annuler la dernière
-pnpm db:seed          # jouer les seeders
+pnpm db:seed          # jouer les seeders (référentiels)
 pnpm db:dump          # dumper le schéma
 pnpm db:drop          # supprimer la base
 ```

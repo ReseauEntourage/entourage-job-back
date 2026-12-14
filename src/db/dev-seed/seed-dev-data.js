@@ -48,7 +48,7 @@ function assertLocalDatabase() {
 
 // ------------------------------------------------------------------ données
 
-// Même algorithme que src/db/seeders/20220824094903-insert-admin.js
+// Même algorithme que le hachage des mots de passe de l'application (pbkdf2, sha512)
 function encryptPassword(password) {
   const salt = randomBytes(16).toString('hex');
   const hash = pbkdf2Sync(password, salt, 10000, 512, 'sha512').toString('hex');
@@ -357,8 +357,9 @@ async function main() {
       );
     }
 
-    // Admin : créé par le seeder historique avec un email non vérifié (connexion refusée
-    // avec UNVERIFIED_EMAIL). On le rend utilisable, ou on le crée s'il manque.
+    // Admin : seul compte admin de l'environnement de développement (l'ancien seeder
+    // `insert-admin` a été supprimé). Créé s'il manque, réparé sinon (email vérifié,
+    // onboarding terminé, mot de passe commun).
     const adminEmail = 'admin@entourage.social';
     const [admin] = await q('SELECT id FROM "Users" WHERE email = :adminEmail', { adminEmail });
     if (admin) {
@@ -381,8 +382,8 @@ async function main() {
       );
     }
 
-    // Le hook @AfterCreate du modèle User crée un UserProfile vide pour tout compte ; l'insertion
-    // SQL du seeder historique le saute, l'admin n'a donc pas de profil sans cette étape.
+    // Le hook @AfterCreate du modèle User crée un UserProfile vide pour tout compte ; notre
+    // insertion SQL le saute, on crée donc ce profil à la main pour l'admin.
     await exec(
       `INSERT INTO "UserProfiles" (id, "userId", "createdAt", "updatedAt")
        SELECT :id, u.id, :now, :now FROM "Users" u
