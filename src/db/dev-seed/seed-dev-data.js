@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 /**
  * Jeu de données de développement : 10 candidats et 10 coachs aux profils variés,
- * plus un mot de passe commun pour se connecter sans passer par l'inscription.
+ * 2 prescripteurs (avec leurs organisations), 2 admins d'entreprise (avec leurs
+ * entreprises), un admin, et un mot de passe commun pour se connecter sans passer par l'inscription.
  *
  *   pnpm db:seed:dev
  *   docker compose exec api pnpm db:seed:dev
@@ -170,6 +171,40 @@ const coaches = Array.from({ length: 10 }, (_, i) => {
   };
 });
 
+/** 2 organisations et leurs prescripteurs (rôle « Prescripteur », rattaché à une organisation). */
+const organizations = [
+  { name: 'Association Les Portes Ouvertes (dev)', address: '12 rue de la Paix, 75002 Paris', zone: 'PARIS' },
+  { name: 'Mission Locale du Rhône (dev)', address: '8 place Bellecour, 69002 Lyon', zone: 'LYON' },
+];
+const referers = [
+  { index: 1, firstName: 'Valérie', lastName: 'Chevalier', gender: 1, organization: 0, zone: 'PARIS', currentJob: 'Conseillère en insertion', refers: [5, 6] },
+  { index: 2, firstName: 'Samir', lastName: 'Bouzid', gender: 0, organization: 1, zone: 'LYON', currentJob: 'Chargé d’accompagnement', refers: [7] },
+].map((r) => ({
+  ...r,
+  sectors: [],
+  languages: [['fr', 'Natif']],
+  nudges: [],
+  description: `${r.currentJob}, j’oriente des personnes vers Entourage Pro.`,
+}));
+
+/**
+ * 2 entreprises, chacune avec un admin d'entreprise (compte Coach + CompanyUsers.isAdmin)
+ * et un membre simple pris parmi les coachs ci-dessus (un utilisateur n'a qu'une entreprise).
+ */
+const companies = [
+  { name: 'Logistique du Nord (dev)', city: 'Lille', description: 'Entreprise de transport et de logistique.', admin: { index: 1, firstName: 'Nicolas', lastName: 'Delattre', gender: 0, zone: 'LILLE', currentJob: 'Directeur', role: 'executive' }, memberCoach: 1 },
+  { name: 'Cuisine Solidaire (dev)', city: 'Rennes', description: 'Restauration collective et insertion.', admin: { index: 2, firstName: 'Marie', lastName: 'Le Goff', gender: 1, zone: 'RENNES', currentJob: 'Responsable RH', role: 'rh' }, memberCoach: 2 },
+].map((c) => ({
+  ...c,
+  admin: {
+    ...c.admin,
+    sectors: ['rh'],
+    languages: [['fr', 'Natif']],
+    nudges: ['tips'],
+    description: `${c.admin.currentJob} chez ${c.name}, administrateur de la page entreprise.`,
+  },
+}));
+
 // ---------------------------------------------------------------- insertions
 
 const now = new Date();
@@ -218,10 +253,11 @@ async function main() {
     const occupationIds = await idsBy('Occupations', 'name');
 
     const { hash, salt } = encryptPassword(COMMON_PASSWORD);
-    const created = { Candidat: [], Coach: [] };
+    const created = { Candidat: [], Coach: [], Prescripteur: [], Entreprise: [] };
     const coachUserIds = [];
 
     const createAccount = async (role, p, label) => {
+      p = { phoneBase: role === 'Coach' ? 200 : 100, ...p };
       const email = `${label}${String(p.index).padStart(2, '0')}@${EMAIL_DOMAIN}`;
       const [existing] = await q('SELECT id FROM "Users" WHERE email = :email', { email });
       if (existing) {
@@ -238,15 +274,16 @@ async function main() {
         `INSERT INTO "Users"
            (id, email, "firstName", "lastName", role, password, salt, gender, phone, zone,
             "isEmailVerified", "onboardingStatus", "onboardingCompletedAt", "elearningCompletedAt",
-            "createdAt", "updatedAt")
+            "OrganizationId", "createdAt", "updatedAt")
          VALUES (:userId, :email, :firstName, :lastName, :role, :hash, :salt, :gender, :phone, :zone,
-            true, :onboardingStatus, :onboardingCompletedAt, :now, :now, :now)`,
+            true, :onboardingStatus, :onboardingCompletedAt, :now, :organizationId, :now, :now)`,
         {
           userId, email, role, hash, salt, now,
           firstName: p.firstName,
           lastName: p.lastName,
           gender: p.gender,
-          phone: `+3360000${String(role === 'Coach' ? 200 + p.index : 100 + p.index).padStart(4, '0')}`,
+          organizationId: p.organizationId || null,
+          phone: `+3360000${String(p.phoneBase + p.index).padStart(4, '0')}`,
           zone: p.zone,
           onboardingStatus: p.onboardingStatus || 'completed',
           onboardingCompletedAt: (p.onboardingStatus || 'completed') === 'completed' ? now : null,
@@ -357,6 +394,62 @@ async function main() {
       );
     }
 
+    // Organisations et prescripteurs ; certains candidats leur sont rattachés (refererId)
+    const upsertByName = async (table, name, columns) => {
+      const [row] = await q(`SELECT id FROM "${table}" WHERE name = :name`, { name });
+      if (row) return row.id;
+      const id = randomUUID();
+      const names = Object.keys(columns);
+      await exec(
+        `INSERT INTO "${table}" (id, name, ${names.map((n) => `"${n}"`).join(', ')}, "createdAt", "updatedAt")
+         VALUES (:id, :name, ${names.map((n) => `:${n}`).join(', ')}, :now, :now)`,
+        { id, name, now, ...columns }
+      );
+      return id;
+    };
+    const organizationIds = [];
+    for (const o of organizations) {
+      organizationIds.push(await upsertByName('Organizations', o.name, { address: o.address, zone: o.zone }));
+    }
+    for (const r of referers) {
+      const organizationId = organizationIds[r.organization];
+      const account = await createAccount('Prescripteur', { ...r, organizationId, phoneBase: 300 }, 'prescripteur');
+      created.Prescripteur.push(account);
+      await exec(
+        `INSERT INTO "Organization_Referents"
+           (id, "OrganizationId", "UserId", "referentFirstName", "referentLastName", "referentMail", "referentPhone",
+            "createdAt", "updatedAt")
+         SELECT :id, :organizationId, :userId, :firstName, :lastName, :email, :phone, :now, :now
+         WHERE NOT EXISTS (SELECT 1 FROM "Organization_Referents" WHERE "OrganizationId" = :organizationId AND "UserId" = :userId)`,
+        {
+          id: randomUUID(), organizationId, userId: account.id, now,
+          firstName: r.firstName, lastName: r.lastName, email: account.email,
+          phone: `+3360000${String(300 + r.index).padStart(4, '0')}`,
+        }
+      );
+      for (const candidateIndex of r.refers) {
+        await exec('UPDATE "Users" SET "refererId" = :refererId WHERE id = :candidateId', {
+          refererId: account.id, candidateId: created.Candidat[candidateIndex - 1].id,
+        });
+      }
+    }
+
+    // Entreprises : un admin d'entreprise (compte Coach, CompanyUsers.isAdmin) et un membre simple chacune
+    const addCompanyUser = (companyId, userId, role, isAdmin) =>
+      exec(
+        `INSERT INTO "CompanyUsers" (id, "companyId", "userId", role, "isAdmin")
+         SELECT :id, :companyId, :userId, :role, :isAdmin
+         WHERE NOT EXISTS (SELECT 1 FROM "CompanyUsers" WHERE "userId" = :userId)`,
+        { id: randomUUID(), companyId, userId, role, isAdmin }
+      );
+    for (const c of companies) {
+      const companyId = await upsertByName('Companies', c.name, { city: c.city, description: c.description });
+      const account = await createAccount('Coach', { ...c.admin, phoneBase: 400 }, 'entreprise');
+      created.Entreprise.push(account);
+      await addCompanyUser(companyId, account.id, c.admin.role, true);
+      await addCompanyUser(companyId, coachUserIds[c.memberCoach - 1], 'employee', false);
+    }
+
     // Admin : seul compte admin de l'environnement de développement (l'ancien seeder
     // `insert-admin` a été supprimé). Créé s'il manque, réparé sinon (email vérifié,
     // onboarding terminé, mot de passe commun).
@@ -394,9 +487,10 @@ async function main() {
 
     const count = (list) => list.filter((a) => a.isNew).length;
     console.log(`Seed de développement terminé : ${count(created.Candidat)} candidats et ${count(created.Coach)} coachs créés.`);
-    console.log(`Comptes déjà présents (mot de passe réaligné) : ${created.Candidat.length + created.Coach.length - count(created.Candidat) - count(created.Coach)}.`);
+    console.log(`Prescripteurs : ${count(created.Prescripteur)} créés, admins d'entreprise : ${count(created.Entreprise)} créés.`);
+    console.log(`Comptes déjà présents (mot de passe réaligné) : ${Object.values(created).flat().filter((a) => !a.isNew).length}.`);
     console.log(`Mot de passe commun : ${COMMON_PASSWORD}`);
-    console.log(`Emails : candidat01@${EMAIL_DOMAIN} … candidat10@${EMAIL_DOMAIN}, coach01@${EMAIL_DOMAIN} … coach10@${EMAIL_DOMAIN}`);
+    console.log(`Emails : candidat01…10, coach01…10, prescripteur01…02, entreprise01…02 (admins d'entreprise), tous en @${EMAIL_DOMAIN}`);
     console.log(`Admin : ${adminEmail} (même mot de passe)`);
   } finally {
     await sequelize.close();

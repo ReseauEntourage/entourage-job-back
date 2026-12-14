@@ -41,13 +41,13 @@ Aucun compte n'est créé par `db:seed`. Pour avoir un compte administrateur et 
 
 ### Données de test (seed de développement)
 
-Pour avoir de quoi tester sans créer de comptes à la main, un script distinct crée **10 candidats et 10 coachs** aux profils variés (zones, secteurs, métiers, compétences, langues, contrats, disponibilité, onboarding, candidats avec ou sans coach, un candidat en emploi) :
+Pour avoir de quoi tester sans créer de comptes à la main, un script distinct crée **10 candidats, 10 coachs, 2 prescripteurs et 2 admins d'entreprise** (avec leurs organisations et entreprises) aux profils variés (zones, secteurs, métiers, compétences, langues, contrats, disponibilité, onboarding, candidats avec ou sans coach, un candidat en emploi) :
 
 ```bash
 docker exec api pnpm db:seed:dev   # après db:migrate et db:seed (référentiels)
 ```
 
-> **Emails** : `candidat01@example.org` … `candidat10@example.org`, `coach01@example.org` … `coach10@example.org`
+> **Emails** (tous en `@example.org`) : `candidat01` … `candidat10`, `coach01` … `coach10`, `prescripteur01` et `prescripteur02` (rattachés à deux organisations ; `candidat05` à `candidat07` leur sont rattachés), `entreprise01` et `entreprise02` (**admins d'entreprise** : comptes Coach avec `CompanyUsers.isAdmin`, chacun dans sa propre entreprise avec `coach01` / `coach02` comme membres simples)
 > **Mot de passe commun** : `Mot de passe de test, ne pas réutiliser !`
 > **Admin** : `admin@entourage.social`, avec le même mot de passe commun. C'est le seul endroit où un compte admin est créé : `db:seed` n'en crée plus, et il n'existe donc aucun admin avec un mot de passe connu hors de cette commande.
 
