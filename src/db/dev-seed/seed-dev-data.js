@@ -357,12 +357,36 @@ async function main() {
       );
     }
 
+    // Admin : créé par le seeder historique avec un email non vérifié (connexion refusée
+    // avec UNVERIFIED_EMAIL). On le rend utilisable, ou on le crée s'il manque.
+    const adminEmail = 'admin@entourage.social';
+    const [admin] = await q('SELECT id FROM "Users" WHERE email = :adminEmail', { adminEmail });
+    if (admin) {
+      await exec(
+        `UPDATE "Users" SET password = :hash, salt = :salt, "isEmailVerified" = true,
+           "onboardingStatus" = 'completed', "onboardingCompletedAt" = COALESCE("onboardingCompletedAt", :now),
+           "elearningCompletedAt" = COALESCE("elearningCompletedAt", :now), "updatedAt" = :now
+         WHERE id = :id`,
+        { hash, salt, now, id: admin.id }
+      );
+    } else {
+      await exec(
+        `INSERT INTO "Users"
+           (id, email, "firstName", "lastName", role, password, salt, gender, phone, zone,
+            "isEmailVerified", "onboardingStatus", "onboardingCompletedAt", "elearningCompletedAt",
+            "createdAt", "updatedAt")
+         VALUES (:id, :adminEmail, 'John', 'Doe', 'Admin', :hash, :salt, 0, '+33699999999', 'HORS ZONE',
+            true, 'completed', :now, :now, :now, :now)`,
+        { id: randomUUID(), adminEmail, hash, salt, now }
+      );
+    }
+
     const count = (list) => list.filter((a) => a.isNew).length;
     console.log(`Seed de développement terminé : ${count(created.Candidat)} candidats et ${count(created.Coach)} coachs créés.`);
     console.log(`Comptes déjà présents (mot de passe réaligné) : ${created.Candidat.length + created.Coach.length - count(created.Candidat) - count(created.Coach)}.`);
     console.log(`Mot de passe commun : ${COMMON_PASSWORD}`);
     console.log(`Emails : candidat01@${EMAIL_DOMAIN} … candidat10@${EMAIL_DOMAIN}, coach01@${EMAIL_DOMAIN} … coach10@${EMAIL_DOMAIN}`);
-    console.log('Admin (seeder existant) : admin@entourage.social / Admin123!');
+    console.log(`Admin : ${adminEmail} (même mot de passe)`);
   } finally {
     await sequelize.close();
   }

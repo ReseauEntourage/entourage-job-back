@@ -52,6 +52,7 @@ docker exec api pnpm db:seed:dev   # après db:migrate et db:seed (référentiel
 
 > **Emails** : `candidat01@example.org` … `candidat10@example.org`, `coach01@example.org` … `coach10@example.org`
 > **Mot de passe commun** : `Mot de passe de test, ne pas réutiliser !`
+> **Admin** : `admin@entourage.social`, avec le même mot de passe commun (le seed le crée ou le répare : le seeder historique le laisse avec un email non vérifié, ce qui bloque la connexion).
 
 Ce n'est **pas** un seeder Sequelize : il vit dans [src/db/dev-seed/](src/db/dev-seed/), hors de `src/db/seeders/`, donc `pnpm db:seed` ne le joue jamais et rien ne le lance automatiquement. Il refuse de tourner si `NODE_ENV=production` ou si l'hôte de `DATABASE_URL` n'est pas local. Il est relançable sans doublon (un email déjà présent n'est pas recréé, seul son mot de passe est réaligné). Les adresses en `example.org` sont réservées : aucun mail réel ne peut partir.
 
