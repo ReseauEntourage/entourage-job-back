@@ -42,6 +42,19 @@ Le seeder crée un compte administrateur utilisable immédiatement :
 > **Email** : `admin@entourage.social`
 > **Mot de passe** : `Admin123!`
 
+### Données de test (seed de développement)
+
+Pour avoir de quoi tester sans créer de comptes à la main, un script distinct crée **10 candidats et 10 coachs** aux profils variés (zones, secteurs, métiers, compétences, langues, contrats, disponibilité, onboarding, candidats avec ou sans coach, un candidat en emploi) :
+
+```bash
+docker exec api pnpm db:seed:dev   # après db:migrate et db:seed (référentiels)
+```
+
+> **Emails** : `candidat01@example.org` … `candidat10@example.org`, `coach01@example.org` … `coach10@example.org`
+> **Mot de passe commun** : `Mot de passe de test, ne pas réutiliser !`
+
+Ce n'est **pas** un seeder Sequelize : il vit dans [src/db/dev-seed/](src/db/dev-seed/), hors de `src/db/seeders/`, donc `pnpm db:seed` ne le joue jamais et rien ne le lance automatiquement. Il refuse de tourner si `NODE_ENV=production` ou si l'hôte de `DATABASE_URL` n'est pas local. Il est relançable sans doublon (un email déjà présent n'est pas recréé, seul son mot de passe est réaligné). Les adresses en `example.org` sont réservées : aucun mail réel ne peut partir.
+
 ### Sans Docker
 
 Nécessite un Postgres 17 avec l'extension `vector` et un Redis joignables via `DATABASE_URL` / `REDIS_URL`.
@@ -332,7 +345,7 @@ ISC — voir [LICENSE](LICENSE).
 - ports hôte Postgres 6000+slot, Redis 6100+slot, db-test 6200+slot, Datadog 6300/6400+slot ;
 - `PG_SHARED_BUFFERS=256MB` : moins de mémoire pour Postgres que dans le checkout principal (3GB), car plusieurs stacks partagent la VM Docker.
 
-**Aucun conteneur ne démarre à la création** : la stack démarre à la demande (`pnpm api:dev:docker`, `pnpm test:e2e:docker`…). La base de dev d'un nouveau worktree est vide ; au premier lancement : `docker compose exec api pnpm db:migrate`, puis `docker compose exec api pnpm db:seed`.
+**Aucun conteneur ne démarre à la création** : la stack démarre à la demande (`pnpm api:dev:docker`, `pnpm test:e2e:docker`…). La base de dev d'un nouveau worktree est vide ; au premier lancement : `docker compose exec api pnpm db:migrate`, puis `docker compose exec api pnpm db:seed`, et `docker compose exec api pnpm db:seed:dev` pour les comptes de test (voir [« Données de test »](#données-de-test-seed-de-développement)).
 
 Le checkout principal garde les ports par défaut. Dans un worktree, les conteneurs sont préfixés : `docker exec wt<slot>-api pnpm db:migrate` (ou `docker compose exec api …`). Les scripts `api:dev:local` et `worker:dev:local` (hors Docker) ont `localhost:5432` (Postgres) et `localhost:6379` (Redis) écrits en dur dans `package.json` : `DB_HOST_PORT` et `REDIS_HOST_PORT` ne changent que les ports publiés par Docker, pas ces URL. Dans un worktree, lancer plutôt l'API via Docker, ou passer à la main `DATABASE_URL` / `REDIS_URL` avec les ports décalés.
 
