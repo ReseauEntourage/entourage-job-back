@@ -91,7 +91,7 @@ export const resolveReferentSlackUserIds = async (
 ): Promise<string[]> => {
   const emails = [
     ...new Set(
-      users.map((user) => user?.staffContact?.slackEmail).filter(Boolean)
+      users.map((user) => user?.staffContact?.accountEmail).filter(Boolean)
     ),
   ];
   const ids = await Promise.all(emails.map((email) => getUserIdByEmail(email)));
@@ -379,7 +379,7 @@ export class SlackService implements OnModuleInit {
   };
 
   sendAdminNewRefererNotification = async (referer: User): Promise<void> => {
-    const staffContactSlackEmail = referer.staffContact?.slackEmail;
+    const staffContactSlackEmail = referer.staffContact?.accountEmail;
     let slackStaffContactUserId = null;
     if (staffContactSlackEmail) {
       slackStaffContactUserId = await this.getUserIdByEmail(
@@ -400,7 +400,7 @@ export class SlackService implements OnModuleInit {
     referredUser: User,
     referer: User
   ): Promise<void> => {
-    const staffContactSlackEmail = referredUser.staffContact?.slackEmail;
+    const staffContactSlackEmail = referredUser.staffContact?.accountEmail;
     let slackStaffContactUserId = null;
     if (staffContactSlackEmail) {
       slackStaffContactUserId = await this.getUserIdByEmail(
@@ -611,7 +611,7 @@ export class SlackService implements OnModuleInit {
     checkin: ConversationCheckin,
     otherParticipant: User | null
   ): Promise<void> => {
-    const staffContactSlackEmail = user.staffContact?.slackEmail;
+    const staffContactSlackEmail = user.staffContact?.accountEmail;
     const slackStaffContactUserId = staffContactSlackEmail
       ? await this.getUserIdByEmail(staffContactSlackEmail)
       : null;

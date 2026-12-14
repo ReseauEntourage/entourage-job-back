@@ -17,7 +17,9 @@ import { REDIS_CLIENT } from 'src/redis/redis.constants';
 import { tracer } from 'src/tracer';
 import { User } from 'src/users/models';
 import { UserRoles } from 'src/users/users.types';
-import { ZoneName } from 'src/utils/types/zones.types';
+import { StaffContactGroup, ZoneName } from 'src/utils/types/zones.types';
+import { ZoneReferent } from 'src/zone-referents/models/zone-referent.model';
+import { ZoneReferentsRegistry } from 'src/zone-referents/zone-referents.registry';
 import { DatabaseHelper } from 'tests/database.helper';
 import { ConversationFactory } from 'tests/messaging/conversation.factory';
 import { MessagingHelper } from 'tests/messaging/messaging.helper';
@@ -66,6 +68,8 @@ describe('AI ASSISTANT - extras', () => {
   let messageModel: typeof AiAssistantMessage;
   let sessionModel: typeof AiAssistantSession;
   let userModel: typeof User;
+  let zoneReferentModel: typeof ZoneReferent;
+  let registry: ZoneReferentsRegistry;
   let redisIncr: jest.Mock;
 
   let coach: LoggedInUser;
@@ -124,6 +128,8 @@ describe('AI ASSISTANT - extras', () => {
     messageModel = moduleFixture.get(getModelToken(AiAssistantMessage));
     sessionModel = moduleFixture.get(getModelToken(AiAssistantSession));
     userModel = moduleFixture.get(getModelToken(User));
+    zoneReferentModel = moduleFixture.get(getModelToken(ZoneReferent));
+    registry = moduleFixture.get(ZoneReferentsRegistry);
   });
 
   afterAll(async () => {
@@ -160,7 +166,19 @@ describe('AI ASSISTANT - extras', () => {
   afterEach(async () => {
     process.env = { ...envBackup };
     await databaseHelper.resetTestDB();
+    await registry.reload();
   });
+
+  // Makes the admin the confirmed candidate referent of Paris
+  const confirmAdminAsParisReferent = async () => {
+    await zoneReferentModel.create({
+      zone: ZoneName.IDF,
+      group: StaffContactGroup.CANDIDATE,
+      userId: admin.user.id,
+      contactEmail: 'candidats.paris@entourage-pro.fr',
+    });
+    await registry.reload();
+  };
 
   describe('GET /ai-assistant/recipients/:recipientId/session', () => {
     it('returns 401 for an anonymous user', async () => {
@@ -641,8 +659,7 @@ describe('AI ASSISTANT - extras', () => {
     });
 
     it('proposes to escalate to the staff referent when the classifier says so', async () => {
-      process.env.STAFF_CONTACT_CANDIDATE_ENTOURAGE_PRO_EMAIL_PARIS =
-        admin.user.email;
+      await confirmAdminAsParisReferent();
       await userModel.update(
         { zone: ZoneName.IDF },
         { where: { id: candidate.user.id } }
@@ -660,8 +677,7 @@ describe('AI ASSISTANT - extras', () => {
     });
 
     it('does not escalate when the classifier fails', async () => {
-      process.env.STAFF_CONTACT_CANDIDATE_ENTOURAGE_PRO_EMAIL_PARIS =
-        admin.user.email;
+      await confirmAdminAsParisReferent();
       anthropicServiceMock.createStream.mockReturnValue(
         createFakeStream(['Une réponse'])
       );

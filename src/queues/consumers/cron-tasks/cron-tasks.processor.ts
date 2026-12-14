@@ -43,6 +43,7 @@ import {
 } from 'src/users/users.types';
 import { UsersDeletionService } from 'src/users-deletion/users-deletion.service';
 import { getZoneNameFromDepartment } from 'src/utils/misc';
+import { ZoneReferentsService } from 'src/zone-referents/zone-referents.service';
 
 const DAY_IN_MS = 24 * 60 * 60 * 1000;
 
@@ -64,7 +65,8 @@ export class CronTasksProcessor extends WorkerHost {
     private salesforceService: SalesforceService,
     private slackService: SlackService,
     private helpGroupsDigestService: HelpGroupsDigestService,
-    private notificationsService: NotificationsService
+    private notificationsService: NotificationsService,
+    private zoneReferentsService: ZoneReferentsService
   ) {
     super();
   }
@@ -182,9 +184,23 @@ export class CronTasksProcessor extends WorkerHost {
   async deleteInactiveUsers() {
     const MONTHS_SINCE_LAST_CONNECTION = 24;
     this.logger.log('Deleting inactive users...');
-    const inactiveUsers = await this.usersService.getInactiveUsersForDeletion(
-      MONTHS_SINCE_LAST_CONNECTION
+    const candidatesForDeletion =
+      await this.usersService.getInactiveUsersForDeletion(
+        MONTHS_SINCE_LAST_CONNECTION
+      );
+    // A zone referent account is never deleted: its lines must be reassigned first
+    const referentUserIds = new Set(
+      await this.zoneReferentsService.getReferentUserIds()
     );
+    const inactiveUsers = candidatesForDeletion.filter((user) => {
+      if (referentUserIds.has(user.id)) {
+        this.logger.warn(
+          `Skipping deletion of inactive user ${user.id}: zone referent account`
+        );
+        return false;
+      }
+      return true;
+    });
     this.logger.log(`Found ${inactiveUsers.length} inactive users to delete`);
     const results = await Promise.allSettled(
       inactiveUsers.map(async (user) => {

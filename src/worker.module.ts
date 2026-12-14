@@ -9,6 +9,7 @@ import { ConsumersModule } from 'src/queues/consumers';
 import { getSequelizeOptions } from './app.module';
 import { CronModule } from './cron/cron.module';
 import { RedisModule, REDIS_CLIENT } from './redis/redis.module';
+import { ZoneReferentsModule } from './zone-referents/zone-referents.module';
 
 @Module({
   imports: [
@@ -30,6 +31,7 @@ import { RedisModule, REDIS_CLIENT } from './redis/redis.module';
         connection: redisClient,
       }),
     }),
+    ZoneReferentsModule,
     ConsumersModule,
     ScheduleModule.forRoot(),
     ThrottlerModule.forRoot([

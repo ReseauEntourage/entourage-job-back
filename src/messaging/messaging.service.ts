@@ -1443,7 +1443,7 @@ export class MessagingService {
         }
       }
 
-      const moderatorSlackEmail = sender.staffContact?.slackEmail;
+      const moderatorSlackEmail = sender.staffContact?.accountEmail;
       const referentSlackUserId =
         await this.slackService.getUserIdByEmail(moderatorSlackEmail);
       const slackMsgConfig: SlackBlockConfig =

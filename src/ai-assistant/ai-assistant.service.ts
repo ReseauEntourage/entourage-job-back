@@ -355,20 +355,14 @@ export class AiAssistantService {
       const needsEscalation = await this.checkEscalation(fullText);
       if (needsEscalation) {
         const staffContact = candidateUser.staffContact;
-        if (staffContact?.entourageProEmail) {
-          const referentUser = await this.userModel.findOne({
-            where: { email: staffContact.entourageProEmail.toLowerCase() },
-            attributes: ['id'],
+        if (staffContact?.userId) {
+          subscriber.next({
+            data: {
+              type: 'escalate',
+              referentUserId: staffContact.userId,
+              referentName: staffContact.name,
+            },
           });
-          if (referentUser) {
-            subscriber.next({
-              data: {
-                type: 'escalate',
-                referentUserId: referentUser.id,
-                referentName: staffContact.name,
-              },
-            });
-          }
         }
       }
     }

@@ -28,7 +28,7 @@ describe('SlackService', () => {
       lastName: 'Doe',
       email: 'jane@example.com',
       role: 'Candidat',
-      staffContact: { slackEmail: 'staff@example.com' },
+      staffContact: { accountEmail: 'staff@example.com' },
       ...overrides,
     }) as never;
 
@@ -58,9 +58,9 @@ describe('SlackService', () => {
 
       const ids = await resolveReferentSlackUserIds(
         [
-          { staffContact: { slackEmail: 'a@example.com' } },
-          { staffContact: { slackEmail: 'a@example.com' } },
-          { staffContact: { slackEmail: 'b@example.com' } },
+          { staffContact: { accountEmail: 'a@example.com' } },
+          { staffContact: { accountEmail: 'a@example.com' } },
+          { staffContact: { accountEmail: 'b@example.com' } },
           { staffContact: {} },
           null,
           undefined,
@@ -243,7 +243,7 @@ describe('SlackService', () => {
         author: user(),
         reporter: user({
           id: 'reporter',
-          staffContact: { slackEmail: 'other@example.com' },
+          staffContact: { accountEmail: 'other@example.com' },
         }),
         comment: null,
         excerpt: 'a & b',

@@ -7,6 +7,13 @@ import { trimString } from 'src/utils/transforms';
 import { StaffContactGroup, ZoneName } from 'src/utils/types/zones.types';
 import { convertYesNoToBoolean } from 'src/utils/yesNo';
 
+// The referer group has no legacy configuration: it falls back to the coach one
+const LEGACY_GROUPS = [
+  StaffContactGroup.CANDIDATE,
+  StaffContactGroup.COACH,
+  StaffContactGroup.COMPANY,
+] as const;
+
 describe('zones staff contacts', () => {
   const envBackup = { ...process.env };
 
@@ -19,7 +26,7 @@ describe('zones staff contacts', () => {
       const zone = Zones[zoneName];
       expect(zone.name).toBe(zoneName);
       expect(zone.sfLocalBranchNames.length).toBeGreaterThanOrEqual(0);
-      for (const group of Object.values(StaffContactGroup)) {
+      for (const group of LEGACY_GROUPS) {
         expect(zone.staffContact[group].name).toEqual(expect.any(String));
       }
     }
@@ -30,7 +37,7 @@ describe('zones staff contacts', () => {
     process.env.AWSS3_IMAGE_DIRECTORY = 'images/';
 
     for (const zoneName of Object.values(ZoneName)) {
-      for (const group of Object.values(StaffContactGroup)) {
+      for (const group of LEGACY_GROUPS) {
         expect(Zones[zoneName].staffContact[group].img).toMatch(
           /^https:\/\/s3\.invalid\/images\/staff-pictures\/.+\.(jpg|png)$/
         );
@@ -46,7 +53,7 @@ describe('zones staff contacts', () => {
 
   it('reads the emails of each contact from the environment at access time', () => {
     for (const zoneName of Object.values(ZoneName)) {
-      for (const group of Object.values(StaffContactGroup)) {
+      for (const group of LEGACY_GROUPS) {
         const contact = Zones[zoneName].staffContact[group];
         // Every getter must resolve (value or undefined) without throwing
         expect(() => [

@@ -683,6 +683,36 @@ describe('CronTasksProcessor', () => {
     });
   });
 
+  describe('deleteInactiveUsers (zone referents)', () => {
+    it('never deletes a zone referent account', async () => {
+      const usersService = {
+        getInactiveUsersForDeletion: jest
+          .fn()
+          .mockResolvedValue([{ id: 'referent-1' }, { id: 'user-2' }]),
+      };
+      const usersDeletionService = {
+        deleteCompleteUser: jest.fn().mockResolvedValue({ userDeleted: true }),
+      };
+      const processor = buildCronTasksProcessor({
+        usersService: usersService as never,
+        usersDeletionService: usersDeletionService as never,
+        cronTasksSlackReporterService: {
+          sendCronTaskResultToSlack: jest.fn(),
+        } as never,
+        zoneReferentsService: {
+          getReferentUserIds: jest.fn().mockResolvedValue(['referent-1']),
+        } as never,
+      });
+
+      await processor.deleteInactiveUsers();
+
+      expect(usersDeletionService.deleteCompleteUser).toHaveBeenCalledTimes(1);
+      expect(usersDeletionService.deleteCompleteUser).toHaveBeenCalledWith({
+        id: 'user-2',
+      });
+    });
+  });
+
   describe('purgeExpiredNotifications', () => {
     it('purges the expired notifications and returns their count', async () => {
       const notificationsService = {
