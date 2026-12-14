@@ -41,15 +41,24 @@ Aucun compte n'est créé par `db:seed`. Pour avoir un compte administrateur et 
 
 ### Données de test (seed de développement)
 
-Pour avoir de quoi tester sans créer de comptes à la main, un script distinct crée **10 candidats, 10 coachs, 2 prescripteurs et 2 admins d'entreprise** (avec leurs organisations et entreprises) aux profils variés (zones, secteurs, métiers, compétences, langues, contrats, disponibilité, onboarding, candidats avec ou sans coach, un candidat en emploi) :
+Pour avoir de quoi tester sans créer de comptes à la main, un script distinct crée un admin, **10 candidats, 10 coachs, 2 prescripteurs et 2 admins d'entreprise** (avec leurs organisations et entreprises), incarnés par des personnages de **Breaking Bad / Better Call Saul, Harry Potter, Retour vers le futur, Mario et Les Simpson**. Les profils sont variés (zones, secteurs, métiers, compétences, langues, contrats, disponibilité, onboarding, avec ou sans coach, un candidat en emploi) :
 
 ```bash
 docker exec api pnpm db:seed:dev   # après db:migrate et db:seed (référentiels)
 ```
 
-> **Emails** (tous en `@example.org`) : `candidat01` … `candidat10`, `coach01` … `coach10`, `prescripteur01` et `prescripteur02` (rattachés à deux organisations ; `candidat05` à `candidat07` leur sont rattachés), `entreprise01` et `entreprise02` (**admins d'entreprise** : comptes Coach avec `CompanyUsers.isAdmin`, chacun dans sa propre entreprise avec `coach01` / `coach02` comme membres simples)
+> **Emails** : `prenom.nom@example.org` (domaine réservé : aucun mail réel ne peut partir), par exemple `jesse.pinkman@example.org`.
+
+| Rôle | Personnages |
+|---|---|
+| Admin du site | Albus Dumbledore (`admin@entourage.social`) |
+| Candidats | Jesse Pinkman (coach : Walter White, rattaché à Saul Goodman), Harry Potter (onboarding en cours), Homer Simpson (en emploi), Marty McFly, Ron Weasley et Neville Longbottom (rattachés à Minerva McGonagall), Luigi Mario (indisponible), Toad Champignon, Bart Simpson (onboarding non commencé), George McFly |
+| Coachs | Walter White, Hermione Granger, Mike Ehrmantraut, Emmett Brown, Princesse Peach, Marge Simpson, Kim Wexler, Rubeus Hagrid (indisponible), Moe Szyslak, Ned Flanders |
+| Prescripteurs | Saul Goodman (Mission Locale d'Albuquerque), Minerva McGonagall (Mission Locale de Poudlard) |
+| Admins d'entreprise | Gustavo Fring (Los Pollos Hermanos, membre : Mike Ehrmantraut), Mario Mario (Mario Bros Plomberie, membre : Princesse Peach) |
+
 > **Mot de passe commun** : `Mot de passe de test, ne pas réutiliser !`
-> **Admin** : `admin@entourage.social`, avec le même mot de passe commun. C'est le seul endroit où un compte admin est créé : `db:seed` n'en crée plus, et il n'existe donc aucun admin avec un mot de passe connu hors de cette commande.
+> **Admin** : `admin@entourage.social` (Albus Dumbledore), avec le même mot de passe commun. C'est le seul endroit où un compte admin est créé : `db:seed` n'en crée plus, et il n'existe donc aucun admin avec un mot de passe connu hors de cette commande.
 
 Ce n'est **pas** un seeder Sequelize : il vit dans [src/db/dev-seed/](src/db/dev-seed/), hors de `src/db/seeders/`, donc `pnpm db:seed` ne le joue jamais et rien ne le lance automatiquement. Il refuse de tourner si `NODE_ENV=production` ou si l'hôte de `DATABASE_URL` n'est pas local. Il est relançable sans doublon (un email déjà présent n'est pas recréé, seul son mot de passe est réaligné). Les adresses en `example.org` sont réservées : aucun mail réel ne peut partir.
 
