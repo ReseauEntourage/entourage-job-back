@@ -4,6 +4,7 @@
   "timezone": "Europe/Paris",
   "schedule": ["before 7am on monday"],
   "semanticCommits": "enabled",
+  "minimumReleaseAge": "1 day",
   "prConcurrentLimit": 5,
   "prHourlyLimit": 2,
   "dependencyDashboard": false,

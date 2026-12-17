@@ -1,6 +1,8 @@
 import { EventEmitter } from 'events';
 
 jest.mock('ioredis', () => {
+  const mockRedisBus = new EventEmitter();
+  mockRedisBus.setMaxListeners(0);
   class MockRedis extends EventEmitter {
     private keyValueStore: Record<string, string> = {};
     // Expiry dates (ms) of the keys written by the throttler emulation
@@ -116,6 +118,21 @@ jest.mock('ioredis', () => {
       return Promise.resolve('OK');
     });
     quit = jest.fn().mockResolvedValue('OK');
+    // Pub/sub: every connection shares the same in-memory bus
+    duplicate = jest.fn().mockImplementation(() => new MockRedis());
+    subscribe = jest.fn().mockImplementation((channel: string) => {
+      const listener = (message: string) =>
+        this.emit('message', channel, message);
+      mockRedisBus.on(channel, listener);
+      return Promise.resolve(1);
+    });
+    publish = jest
+      .fn()
+      .mockImplementation((channel: string, message: string) => {
+        const count = mockRedisBus.listenerCount(channel);
+        mockRedisBus.emit(channel, message);
+        return Promise.resolve(count);
+      });
 
     pipeline = jest.fn().mockImplementation(() => ({
       set: jest.fn().mockReturnThis(),

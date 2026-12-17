@@ -34,13 +34,33 @@ Le premier lancement construit l'image, installe les dépendances dans le volume
 ```bash
 docker exec api pnpm db:create   # si la base n'existe pas encore
 docker exec api pnpm db:migrate
-docker exec api pnpm db:seed     # admin + référentiels (secteurs, métiers, langues, départements…)
+docker exec api pnpm db:seed     # référentiels (secteurs, langues, contrats, départements, nudges…)
 ```
 
-Le seeder crée un compte administrateur utilisable immédiatement :
+Aucun compte n'est créé par `db:seed`. Pour avoir un compte administrateur et des comptes de test, voir juste en dessous.
 
-> **Email** : `admin@entourage.social`
-> **Mot de passe** : `Admin123!`
+### Données de test (seed de développement)
+
+Pour avoir de quoi tester sans créer de comptes à la main, un script distinct crée un admin, **10 candidats, 10 coachs, 2 prescripteurs et 2 admins d'entreprise** (avec leurs organisations et entreprises), incarnés par des personnages de **Breaking Bad / Better Call Saul, Harry Potter, Retour vers le futur, Mario et Les Simpson**. Les profils sont variés (zones, secteurs, métiers, compétences, langues, contrats, disponibilité, onboarding, avec ou sans coach, un candidat en emploi) :
+
+```bash
+docker exec api pnpm db:seed:dev   # après db:migrate et db:seed (référentiels)
+```
+
+> **Emails** : `prenom.nom@example.org` (domaine réservé : aucun mail réel ne peut partir), par exemple `jesse.pinkman@example.org`.
+
+| Rôle | Personnages |
+|---|---|
+| Admin du site | Albus Dumbledore (`admin@entourage.social`) |
+| Candidats | Jesse Pinkman (coach : Walter White, rattaché à Saul Goodman), Harry Potter (onboarding en cours), Homer Simpson (en emploi), Marty McFly, Ron Weasley et Neville Longbottom (rattachés à Minerva McGonagall), Luigi Mario (indisponible), Toad Champignon, Bart Simpson (onboarding non commencé), George McFly |
+| Coachs | Walter White, Hermione Granger, Mike Ehrmantraut, Emmett Brown, Princesse Peach, Marge Simpson, Kim Wexler, Rubeus Hagrid (indisponible), Moe Szyslak, Ned Flanders |
+| Prescripteurs | Saul Goodman (Mission Locale d'Albuquerque), Minerva McGonagall (Mission Locale de Poudlard) |
+| Admins d'entreprise | Gustavo Fring (Los Pollos Hermanos, membre : Mike Ehrmantraut), Mario Mario (Mario Bros Plomberie, membre : Princesse Peach) |
+
+> **Mot de passe commun** : `Mot de passe de test, ne pas réutiliser !`
+> **Admin** : `admin@entourage.social` (Albus Dumbledore), avec le même mot de passe commun. C'est le seul endroit où un compte admin est créé : `db:seed` n'en crée plus, et il n'existe donc aucun admin avec un mot de passe connu hors de cette commande.
+
+Ce n'est **pas** un seeder Sequelize : il vit dans [src/db/dev-seed/](src/db/dev-seed/), hors de `src/db/seeders/`, donc `pnpm db:seed` ne le joue jamais et rien ne le lance automatiquement. Il refuse de tourner si `NODE_ENV=production` ou si l'hôte de `DATABASE_URL` n'est pas local. Il est relançable sans doublon (un email déjà présent n'est pas recréé, seul son mot de passe est réaligné). Les adresses en `example.org` sont réservées : aucun mail réel ne peut partir.
 
 ### Sans Docker
 
@@ -200,7 +220,7 @@ Sequelize + `sequelize-typescript`, ~59 modèles, 175 migrations. La configurati
 pnpm db:create        # créer la base
 pnpm db:migrate       # appliquer les migrations
 pnpm db:migrate:undo  # annuler la dernière
-pnpm db:seed          # jouer les seeders
+pnpm db:seed          # jouer les seeders (référentiels)
 pnpm db:dump          # dumper le schéma
 pnpm db:drop          # supprimer la base
 ```
@@ -229,19 +249,16 @@ pnpm test:e2e:docker -- -t "should return 403"          # filtrage par nom de te
 
 Le script lance un conteneur `api-test` jetable, câblé sur le Postgres `db-test` et alimenté par `.env.test`. Son entrypoint ([docker-entrypoint.test.sh](docker-entrypoint.test.sh)) enchaîne : installation des dépendances → `db:drop` → `db:create` → `db:migrate` sur la branche courante → exécution des specs. Aucune initialisation manuelle n'est donc nécessaire.
 
-### En local, hors Docker
-
-Renseigner `DATABASE_URL` dans `.env.test` avec l'adresse du Postgres de test — `db-test` est exposé sur le port **5433** de l'hôte (cf. [docker-compose.test.yml](docker-compose.test.yml)) :
-
-```
-DATABASE_URL=postgres://entourage_pro:entourage_pro@localhost:5433/entourage_pro_test
-```
-
-Puis, la base une fois créée et migrée :
+### En local, hors Docker — pour un fichier ou quelques-uns
 
 ```bash
-pnpm test:e2e {chemin du fichier} {-t "Nom du test"}
+pnpm test:e2e:local -- --testPathPatterns=tests/checkin   # un dossier ou un fichier
+pnpm test:e2e:local -- -t "should return 403"             # filtrage par nom de test
 ```
+
+Le script ([scripts/test-e2e-local.sh](scripts/test-e2e-local.sh)) garde Postgres dans Docker mais lance Jest sur la machine : il démarre `db-test` si besoin, crée la base au premier lancement, rejoue les migrations (sans `db:drop`), puis lance les specs avec `NODE_ENV=dev-test` et un `DATABASE_URL` pointé sur `localhost`. Le port est celui de `db-test` (**5433**, ou `DB_TEST_HOST_PORT` dans un worktree Orca). Pas de conteneur Node, pas de `pnpm install` à chaque lancement : c'est la voie la plus rapide pour itérer sur un fichier. Les dépendances doivent être installées sur la machine (`pnpm install`).
+
+Hors production, la connexion à Postgres désactive le JIT (`-c jit=off`, dans `getSequelizeOptions`) : sa compilation coûtait bien plus qu'elle ne rapportait sur les lectures complètes d'un utilisateur.
 
 ---
 
@@ -328,10 +345,28 @@ ISC — voir [LICENSE](LICENSE).
 
 ## Worktrees Orca : ports et bases isolés
 
-À la création d'un worktree, `orca.yaml` lance [scripts/orca-worktree-env.sh](scripts/orca-worktree-env.sh), qui attribue un **slot** (1–99) à la branche, enregistré dans `~/.entourage-orca-port-slots` (partagé avec `entourage-job-front` : même branche = même slot, donc le front pointe vers le bon back). Le script écrit dans `.env` :
+À la création d'un worktree, `orca.yaml` lance [scripts/orca-worktree-env.sh](scripts/orca-worktree-env.sh), qui attribue un **slot** (1–99) au worktree, enregistré dans `~/.entourage-orca-port-slots`. Le registre est partagé avec `entourage-job-front` et `entourage-assistant-api` via [scripts/orca-slots.sh](scripts/orca-slots.sh), un fichier identique dans les trois repos (à modifier dans les trois) : même clé = même slot, donc le front et l'assistant pointent vers le bon back. La clé est la branche ; les worktrees préparés par `entourage-specs` (`tools/orca-setup.sh`) passent `ORCA_PORT_KEY=specs:<nom du worktree>`. Le script écrit dans `.env` :
 
 - `PORT` (API) = 5000+slot, `WORKER_PORT` = 5100+slot, `FRONT_URL` / `LINKEDIN_REDIRECT_URI` → front en 4000+slot ;
-- `COMPOSE_PROJECT_NAME` + `CONTAINER_PREFIX` : chaque worktree a sa propre stack Docker (conteneurs, réseau, volumes → **base de données dédiée**, y compris `db-test`) ;
-- ports hôte Postgres 6000+slot, Redis 6100+slot, db-test 6200+slot, Datadog 6300/6400+slot.
+- `COMPOSE_PROJECT_NAME` + `CONTAINER_PREFIX` : chaque worktree a sa propre stack Docker (conteneurs, réseau, volumes → **base de données dédiée**, y compris `db-test`), y compris quand `docker compose` est lancé depuis un lien symbolique ;
+- ports hôte Postgres 6000+slot, Redis 6100+slot, db-test 6200+slot, Datadog 6300/6400+slot ;
+- `PG_SHARED_BUFFERS=256MB` : moins de mémoire pour Postgres que dans le checkout principal (3GB), car plusieurs stacks partagent la VM Docker.
+
+**Aucun conteneur ne démarre à la création** : la stack démarre à la demande (`pnpm api:dev:docker`, `pnpm test:e2e:docker`…). La base de dev d'un nouveau worktree est vide ; au premier lancement : `docker compose exec api pnpm db:migrate`, puis `docker compose exec api pnpm db:seed`, et `docker compose exec api pnpm db:seed:dev` pour les comptes de test (voir [« Données de test »](#données-de-test-seed-de-développement)).
 
 Le checkout principal garde les ports par défaut. Dans un worktree, les conteneurs sont préfixés : `docker exec wt<slot>-api pnpm db:migrate` (ou `docker compose exec api …`). Les scripts `api:dev:local` et `worker:dev:local` (hors Docker) ont `localhost:5432` (Postgres) et `localhost:6379` (Redis) écrits en dur dans `package.json` : `DB_HOST_PORT` et `REDIS_HOST_PORT` ne changent que les ports publiés par Docker, pas ces URL. Dans un worktree, lancer plutôt l'API via Docker, ou passer à la main `DATABASE_URL` / `REDIS_URL` avec les ports décalés.
+
+### Datadog
+
+L'agent Datadog local ne démarre plus par défaut (profil compose `datadog`), dans le checkout principal comme dans les worktrees. Pour l'activer : `docker compose --profile datadog up` (ou `COMPOSE_PROFILES=datadog` dans l'environnement).
+
+### Nettoyage à la suppression
+
+À la suppression du worktree, Orca lance [scripts/orca-worktree-cleanup.sh](scripts/orca-worktree-cleanup.sh) (`scripts.archive` de `orca.yaml`) : `docker compose down --volumes` du projet du worktree, arrêt des processus restés à l'écoute sur les ports du slot (jamais ceux de Docker), puis libération du slot. Le script ne fait jamais échouer la suppression ; il est relançable à la main, par exemple si Docker était arrêté :
+
+```bash
+sh scripts/orca-worktree-cleanup.sh                 # tout retirer
+sh scripts/orca-worktree-cleanup.sh --keep-volumes  # arrêter les conteneurs, garder volumes et slot
+```
+
+Les slots attribués avant ce nettoyage ne sont jamais libérés : purger à la main les lignes de `~/.entourage-orca-port-slots` dont le worktree n'existe plus (`git worktree list`).

@@ -13,8 +13,9 @@ import { SlackService } from 'src/external-services/slack/slack.service';
 import { slackChannels } from 'src/external-services/slack/slack.types';
 import { Department } from 'src/locations/locations.types';
 import { User } from 'src/users/models';
-import { Zones } from 'src/utils/constants/zones';
 import { searchInColumnWhereOption } from 'src/utils/misc';
+import { StaffContactGroup } from 'src/utils/types/zones.types';
+import { resolveStaffContact } from 'src/zone-referents/zone-referents.resolver';
 import { companiesAttributes } from './companies.attributes';
 import { companiesWithUsers } from './companies.includes';
 import { CompanyCreationContext } from './companies.types';
@@ -122,9 +123,12 @@ export class CompaniesService {
       );
     }
 
-    const zone = Zones[createdByUser.zone];
-    if (zone) {
-      const moderationSlackEmail = zone.staffContact.company.slackEmail;
+    const staffContact = resolveStaffContact(
+      createdByUser.zone,
+      StaffContactGroup.COMPANY
+    );
+    if (staffContact) {
+      const moderationSlackEmail = staffContact.accountEmail;
 
       const referentSlackUserId =
         await this.slackService.getUserIdByEmail(moderationSlackEmail);

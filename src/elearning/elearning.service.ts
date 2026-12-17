@@ -201,7 +201,7 @@ export class ElearningService {
         // de contact, il ne doit pas pouvoir lire un elearningCompletedAt
         // encore null.
         if (!user.elearningCompletedAt) {
-          await this.usersService.update(userId, {
+          await this.usersService.updateWithoutReload(userId, {
             elearningCompletedAt: new Date(),
           });
           this.logger.log(

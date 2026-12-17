@@ -11,6 +11,7 @@ import { UserPayload } from 'src/auth/guards';
 import { MailsService } from 'src/mails/mails.service';
 import { UserPermissions, UserPermissionsGuard } from 'src/users/guards';
 import { Permissions } from 'src/users/users.types';
+import { ZoneReferentsService } from 'src/zone-referents/zone-referents.service';
 import { UsersDeletionService } from './users-deletion.service';
 
 // TODO change to users
@@ -20,11 +21,13 @@ import { UsersDeletionService } from './users-deletion.service';
 export class UsersDeletionController {
   constructor(
     private readonly usersDeletionService: UsersDeletionService,
-    private readonly mailService: MailsService
+    private readonly mailService: MailsService,
+    private readonly zoneReferentsService: ZoneReferentsService
   ) {}
 
   @Delete('me')
   async removeOwnUser(@UserPayload('id') userId: string) {
+    await this.zoneReferentsService.assertIsNotReferent(userId, 'deletion');
     const user = await this.usersDeletionService.findOneUser(userId);
 
     const { userDeleted } =
@@ -45,6 +48,8 @@ export class UsersDeletionController {
     if (!user) {
       throw new NotFoundException();
     }
+
+    await this.zoneReferentsService.assertIsNotReferent(userId, 'deletion');
 
     const { userDeleted } =
       await this.usersDeletionService.deleteCompleteUser(user);

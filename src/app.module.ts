@@ -67,6 +67,7 @@ const ENV = `${process.env.NODE_ENV}`;
 const getParsedURI = (uri: string) => new URL(uri);
 
 export { getRedisOptions } from './redis/redis.options';
+import { ZoneReferentsModule } from './zone-referents/zone-referents.module';
 
 export function getSequelizeOptions(
   pool?: PoolOptions
@@ -87,6 +88,13 @@ export function getSequelizeOptions(
     synchronize: false,
     logging: false,
     pool,
+    // On the test databases, Postgres' JIT compilation costs far more than it saves on
+    // the wide user reads (tens of ms per query): turn it off for every session of the
+    // pool. Other environments keep the server's own setting, and the startup
+    // parameter would be refused by a connection pooler such as PgBouncer.
+    ...(ENV === 'dev-test' || ENV === 'test'
+      ? { dialectOptions: { options: '-c jit=off' } }
+      : {}),
   };
 }
 
@@ -160,6 +168,7 @@ export function getSequelizeOptions(
     FeatureFlagsModule,
     GamificationModule,
     CheckinModule,
+    ZoneReferentsModule,
     // Keep LAST: `GET /users/:id` must be registered after every static
     // `/users/...` route (see UsersByIdController).
     UsersByIdModule,

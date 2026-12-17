@@ -36,7 +36,7 @@ services:
       - '-c'
       - 'log_temp_files=10240'
       - '-c'
-      - 'shared_buffers=3GB'
+      - 'shared_buffers=${PG_SHARED_BUFFERS:-3GB}'
 
 volumes:
   db-test:

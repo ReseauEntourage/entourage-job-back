@@ -9,3 +9,6 @@ scripts:
     # Per-worktree ports, docker compose project and databases
     sh scripts/orca-worktree-env.sh
     pnpm install
+  # On deletion: remove the worktree's docker project (containers, volumes), stop what
+  # still listens on its ports and release its slot. Always succeeds.
+  archive: sh scripts/orca-worktree-cleanup.sh

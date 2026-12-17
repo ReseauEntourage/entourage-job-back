@@ -94,7 +94,7 @@ export class LinkedInService {
     userId: string,
     tokenData: LinkedInTokenData
   ): Promise<void> {
-    await this.usersService.update(userId, {
+    await this.usersService.updateWithoutReload(userId, {
       linkedinId: tokenData.linkedinId,
       linkedinAccessToken: tokenData.accessToken,
       linkedinRefreshToken: tokenData.refreshToken,
@@ -103,7 +103,7 @@ export class LinkedInService {
   }
 
   async unlinkAccount(userId: string): Promise<void> {
-    await this.usersService.update(userId, {
+    await this.usersService.updateWithoutReload(userId, {
       linkedinId: null,
       linkedinAccessToken: null,
       linkedinRefreshToken: null,

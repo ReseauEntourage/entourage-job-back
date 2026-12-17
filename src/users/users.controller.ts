@@ -26,6 +26,7 @@ import {
 } from 'src/users/dto';
 import { isValidPhone } from 'src/utils/misc';
 import type { FilterParams } from 'src/utils/types';
+import { ZoneReferentsService } from 'src/zone-referents/zone-referents.service';
 import {
   Self,
   SelfGuard,
@@ -51,7 +52,8 @@ import { isRoleIncluded } from './users.utils';
 export class UsersController {
   constructor(
     private readonly usersService: UsersService,
-    private readonly passwordPolicyService: PasswordPolicyService
+    private readonly passwordPolicyService: PasswordPolicyService,
+    private readonly zoneReferentsService: ZoneReferentsService
   ) {}
 
   @UserPermissions(Permissions.ADMIN)
@@ -176,6 +178,19 @@ export class UsersController {
 
     const oldUser = await this.usersService.findOne(userId);
 
+    // A zone referent must keep the Admin role: its lines must be reassigned first
+    const newRole = (updateUserDto as { role?: UserRole }).role;
+    if (
+      oldUser?.role === UserRoles.ADMIN &&
+      newRole !== undefined &&
+      newRole !== UserRoles.ADMIN
+    ) {
+      await this.zoneReferentsService.assertIsNotReferent(
+        userId,
+        'removal of the Admin role'
+      );
+    }
+
     let updatedUser: User;
     try {
       updatedUser = await this.usersService.update(userId, updateUserDto);
@@ -206,6 +221,15 @@ export class UsersController {
       const token =
         await this.usersService.generateVerificationToken(updatedUser);
       this.usersService.sendVerificationMail(updatedUser, token);
+    }
+
+    // The contact shown to users follows the name of a referent account
+    if (
+      oldUser &&
+      (updatedUser.firstName !== oldUser.firstName ||
+        updatedUser.lastName !== oldUser.lastName)
+    ) {
+      await this.zoneReferentsService.notifyAccountChanged(userId);
     }
 
     return updatedUser;
