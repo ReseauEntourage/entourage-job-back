@@ -35,26 +35,11 @@ export enum StaffContactGroup {
 }
 
 /**
- * Hard-coded staff contact of `Zones` (`zones.ts`), read from the
- * `STAFF_CONTACT_*` environment variables. Only used as the fallback of a
- * zone referent line not yet saved by an admin; to be removed once every
- * line is confirmed in production.
- */
-export type LegacyStaffContact = {
-  email: string;
-  entourageProEmail: string;
-  img: string;
-  name: string;
-  slackEmail: string;
-};
-
-/**
  * Staff contact served for a zone and a group: the admin account chosen as
- * referent in the back office, or the legacy configuration as a fallback.
+ * referent in the back office.
  */
 export type InternalStaffContact = {
-  // Referent account; may be missing for a fallback whose account is unknown
-  userId?: string;
+  userId: string;
   name: string;
   // Always a URL: the profile picture, or the default image without one
   img: string;
@@ -70,11 +55,6 @@ export type PublicStaffContact = Omit<InternalStaffContact, 'accountEmail'>;
 export type Zone = {
   name: ZoneName;
   sfLocalBranchNames: SfLocalBranchName[];
-  staffContact: {
-    [
-      key in Exclude<StaffContactGroup, StaffContactGroup.REFERER>
-    ]: LegacyStaffContact;
-  };
   suffix: ZoneSuffix;
 };
 

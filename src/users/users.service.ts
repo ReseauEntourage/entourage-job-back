@@ -1514,6 +1514,11 @@ export class UsersService {
   }
 
   async generatePostOnboardingWelcomeMessage(user: User) {
+    // The message is written and sent in the name of the referent: without one
+    // (zone referent line missing), there is nothing to send
+    if (!user.staffContact) {
+      return null;
+    }
     const isCompanyAdmin = user.company?.companyUser?.isAdmin;
     if (user.role === UserRoles.CANDIDATE) {
       return [
