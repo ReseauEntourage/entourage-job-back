@@ -19,12 +19,18 @@ import { ReportStatuses, ReportTargetTypes } from 'src/reports/reports.types';
 import { User } from 'src/users/models';
 import { UserRoles } from 'src/users/users.types';
 import { APIResponse } from 'src/utils/types';
-import { ZoneName } from 'src/utils/types/zones.types';
+import { StaffContactGroup, ZoneName } from 'src/utils/types/zones.types';
 import { CustomTestingModule } from 'tests/custom-testing.module';
 import { DatabaseHelper } from 'tests/database.helper';
 import { SlackMocks } from 'tests/mocks.types';
 import { QueuesServiceMock } from 'tests/queues/queues.service.mock';
 import { UserFactory } from 'tests/users/user.factory';
+import {
+  createZoneReferentLines,
+  getZoneReferentKey,
+  getZoneReferentsHelperDeps,
+  ZoneReferentsHelperDeps,
+} from 'tests/zone-referents/zone-referents.helper';
 import { ConversationFactory } from './conversation.factory';
 import { MessagingHelper } from './messaging.helper';
 
@@ -39,6 +45,7 @@ describe('MESSAGING', () => {
   let databaseHelper: DatabaseHelper;
   let messagingHelper: MessagingHelper;
   let usersHelper: UsersHelper;
+  let zoneReferentsDeps: ZoneReferentsHelperDeps;
   let conversationFactory: ConversationFactory;
   let userFactory: UserFactory;
   let loggedInCandidate: LoggedInUser;
@@ -73,6 +80,7 @@ describe('MESSAGING', () => {
 
     databaseHelper = moduleFixture.get<DatabaseHelper>(DatabaseHelper);
     usersHelper = moduleFixture.get<UsersHelper>(UsersHelper);
+    zoneReferentsDeps = getZoneReferentsHelperDeps(moduleFixture);
     messagingHelper = moduleFixture.get<MessagingHelper>(MessagingHelper);
     conversationFactory =
       moduleFixture.get<ConversationFactory>(ConversationFactory);
@@ -1647,7 +1655,6 @@ describe('MESSAGING', () => {
     describe('Slack referents tagging', () => {
       const CANDIDATE_REFERENT_SLACK_EMAIL = 'candidate-referent@slack.test';
       const COACH_REFERENT_SLACK_EMAIL = 'coach-referent@slack.test';
-      const originalEnv = { ...process.env };
 
       const reportAs = (token: string, conversationId: string) =>
         request(server)
@@ -1666,20 +1673,31 @@ describe('MESSAGING', () => {
         )?.content;
       };
 
-      beforeEach(() => {
+      beforeEach(async () => {
         jest.clearAllMocks();
         (SlackMocks.getUserIdByEmail as jest.Mock).mockImplementation(
           async (email: string) => `U-${email}`
         );
-        process.env.STAFF_CONTACT_CANDIDATE_SLACK_EMAIL_PARIS =
-          CANDIDATE_REFERENT_SLACK_EMAIL;
-        process.env.STAFF_CONTACT_COACH_SLACK_EMAIL_PARIS =
-          COACH_REFERENT_SLACK_EMAIL;
+        await createZoneReferentLines(zoneReferentsDeps, {
+          onlyLines: [
+            getZoneReferentKey(ZoneName.IDF, StaffContactGroup.CANDIDATE),
+            getZoneReferentKey(ZoneName.IDF, StaffContactGroup.COACH),
+          ],
+          accountEmails: {
+            [getZoneReferentKey(ZoneName.IDF, StaffContactGroup.CANDIDATE)]:
+              CANDIDATE_REFERENT_SLACK_EMAIL,
+            [getZoneReferentKey(ZoneName.IDF, StaffContactGroup.COACH)]:
+              COACH_REFERENT_SLACK_EMAIL,
+          },
+        });
       });
 
-      afterEach(() => {
+      afterEach(async () => {
         (SlackMocks.getUserIdByEmail as jest.Mock).mockReset();
-        process.env = { ...originalEnv };
+        // The lines are emptied by the next reset of the DB: the registry
+        // must not keep serving them to the other tests
+        await zoneReferentsDeps.zoneReferentModel.destroy({ where: {} });
+        await zoneReferentsDeps.registry.reload();
       });
 
       it('should tag the referents of every participant, reporter included', async () => {

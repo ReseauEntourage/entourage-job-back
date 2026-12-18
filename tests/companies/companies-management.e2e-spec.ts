@@ -24,11 +24,18 @@ import { slackChannels } from 'src/external-services/slack/slack.types';
 import { QueuesService } from 'src/queues/producers/queues.service';
 import { Jobs } from 'src/queues/queues.types';
 import { UserRoles } from 'src/users/users.types';
+import { StaffContactGroup, ZoneName } from 'src/utils/types/zones.types';
 import { BusinessSectorFactory } from 'tests/business-sectors/business-sector.factory';
 import { CustomTestingModule } from 'tests/custom-testing.module';
 import { DatabaseHelper } from 'tests/database.helper';
 import { DepartmentHelper } from 'tests/departments/department.helper';
 import { S3Mocks, SlackMocks } from 'tests/mocks.types';
+import {
+  createZoneReferentLines,
+  getZoneReferentKey,
+  getZoneReferentsHelperDeps,
+  ZoneReferentsHelperDeps,
+} from 'tests/zone-referents/zone-referents.helper';
 import { CompaniesHelper } from './companies.helper';
 import { CompanyFactory } from './company.factory';
 
@@ -44,6 +51,7 @@ describe('Companies management', () => {
   let departmentHelper: DepartmentHelper;
   let businessSectorFactory: BusinessSectorFactory;
   let companiesService: CompaniesService;
+  let zoneReferentsDeps: ZoneReferentsHelperDeps;
   let companyUsersService: CompanyUsersService;
   let invitationsService: CompanyInvitationsService;
   let department01: Department;
@@ -74,6 +82,7 @@ describe('Companies management', () => {
     departmentHelper = moduleFixture.get(DepartmentHelper);
     businessSectorFactory = moduleFixture.get(BusinessSectorFactory);
     companiesService = moduleFixture.get(CompaniesService);
+    zoneReferentsDeps = getZoneReferentsHelperDeps(moduleFixture);
     companyUsersService = moduleFixture.get(CompanyUsersService);
     invitationsService = moduleFixture.get(CompanyInvitationsService);
 
@@ -90,6 +99,7 @@ describe('Companies management', () => {
 
   beforeEach(async () => {
     await databaseHelper.resetTestDB();
+    await zoneReferentsDeps.registry.reload();
     queuesService.addToWorkQueue.mockReset();
     queuesService.addToWorkQueue.mockResolvedValue({ id: 'job-1' });
     SlackMocks.getUserIdByEmail.mockReset();
@@ -371,6 +381,11 @@ describe('Companies management', () => {
 
     it('creates a company, creates it in the external database and notifies the moderation channel', async () => {
       SlackMocks.getUserIdByEmail.mockResolvedValue('U123');
+      await createZoneReferentLines(zoneReferentsDeps, {
+        onlyLines: [
+          getZoneReferentKey(ZoneName.IDF, StaffContactGroup.COMPANY),
+        ],
+      });
 
       const company = await companiesService.create(
         { name: 'New Co' },

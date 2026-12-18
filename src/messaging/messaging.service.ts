@@ -1444,8 +1444,10 @@ export class MessagingService {
       }
 
       const moderatorSlackEmail = sender.staffContact?.accountEmail;
-      const referentSlackUserId =
-        await this.slackService.getUserIdByEmail(moderatorSlackEmail);
+      // No referent (line missing): the alert is sent without a tag
+      const referentSlackUserId = moderatorSlackEmail
+        ? await this.slackService.getUserIdByEmail(moderatorSlackEmail)
+        : undefined;
       const slackMsgConfig: SlackBlockConfig =
         generateSlackMsgConfigUserSuspiciousUser(
           sender,

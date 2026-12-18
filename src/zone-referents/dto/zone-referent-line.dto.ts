@@ -1,21 +1,18 @@
 import { StaffContactGroup, ZoneName } from 'src/utils/types/zones.types';
 
-export type ZoneReferentLineStatus = 'confirmed' | 'pending';
-
 /** A line of the back office page: one zone and one group. */
 export type ZoneReferentLineDto = {
   zone: ZoneName;
   group: StaffContactGroup;
-  status: ZoneReferentLineStatus;
+  // `null` for a line never saved
   referent: {
-    // Missing for a pending line whose legacy account is unknown
-    userId: string | null;
+    userId: string;
     firstName: string;
-    lastName: string | null;
+    lastName: string;
     img: string;
     hasPicture: boolean;
-  };
-  contactEmail: string;
+  } | null;
+  contactEmail: string | null;
   updatedBy: { firstName: string; lastName: string } | null;
   updatedAt: Date | null;
 };

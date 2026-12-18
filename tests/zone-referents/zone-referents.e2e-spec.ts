@@ -1,4 +1,4 @@
-import { INestApplication } from '@nestjs/common';
+import { INestApplication, Logger } from '@nestjs/common';
 import { getModelToken } from '@nestjs/sequelize';
 import { Test, TestingModule } from '@nestjs/testing';
 import request from 'supertest';
@@ -109,7 +109,7 @@ describe('ZoneReferents', () => {
       .send({ userId, contactEmail });
 
   describe('GET /zone-referents', () => {
-    it('returns the 28 lines, pending until saved', async () => {
+    it('returns the 28 lines, not filled until saved, without any status', async () => {
       const response = await request(server)
         .get('/zone-referents')
         .set('authorization', `Bearer ${admin.token}`);
@@ -118,9 +118,34 @@ describe('ZoneReferents', () => {
       expect(response.body).toHaveLength(28);
       expect(
         response.body.every(
-          (line: { status: string }) => line.status === 'pending'
+          (line: { referent: unknown; contactEmail: unknown }) =>
+            line.referent === null && line.contactEmail === null
         )
       ).toBe(true);
+      expect(response.body[0]).not.toHaveProperty('status');
+    });
+
+    it('returns a line never saved as missing among saved ones', async () => {
+      const referent = await createAdmin({ firstName: 'Camille' });
+      await saveLine(ZoneName.NORD, StaffContactGroup.COACH, referent.id);
+
+      const response = await request(server)
+        .get('/zone-referents')
+        .set('authorization', `Bearer ${admin.token}`);
+
+      const lines = response.body as {
+        zone: string;
+        group: string;
+        referent: { firstName: string } | null;
+      }[];
+      expect(
+        lines.find((l) => l.zone === ZoneName.NORD && l.group === 'coach')
+          ?.referent?.firstName
+      ).toBe('Camille');
+      expect(
+        lines.find((l) => l.zone === ZoneName.NORD && l.group === 'candidate')
+          ?.referent
+      ).toBeNull();
     });
 
     it('refuses a non admin user', async () => {
@@ -150,7 +175,6 @@ describe('ZoneReferents', () => {
       expect(response.body).toMatchObject({
         zone: ZoneName.AURA,
         group: StaffContactGroup.COACH,
-        status: 'confirmed',
         contactEmail: 'lyon@entourage-pro.fr',
         referent: { userId: referent.id, firstName: 'Camille' },
         updatedBy: { firstName: admin.user.firstName },
@@ -458,8 +482,8 @@ describe('ZoneReferents', () => {
         contactEmail: 'rennes@entourage-pro.fr',
       });
       expect(
-        registry.isConfirmed(ZoneName.BRETAGNE, StaffContactGroup.COMPANY)
-      ).toBe(false);
+        registry.resolve(ZoneName.BRETAGNE, StaffContactGroup.COMPANY)
+      ).toBeUndefined();
 
       // Published by another process of the API or the worker
       await redisClient.publish(
@@ -489,10 +513,47 @@ describe('ZoneReferents', () => {
       ).toMatchObject({ userId: referent.id, name: 'Noa' });
     });
 
-    it('falls back to the legacy contact for a line never saved', () => {
-      const contact = registry.resolve(ZoneName.IDF, StaffContactGroup.REFERER);
-      expect(contact?.name).toBeTruthy();
-      expect(contact?.img).toBeTruthy();
+    it('returns no contact for a line never saved, without substitution', async () => {
+      const horsZoneReferent = await createAdmin({ firstName: 'National' });
+      await saveLine(ZoneName.HZ, StaffContactGroup.COACH, horsZoneReferent.id);
+
+      expect(
+        registry.resolve(ZoneName.AURA, StaffContactGroup.COACH)
+      ).toBeUndefined();
+    });
+
+    it('gives no coach referent to a referer without a line of their own', async () => {
+      const coachReferent = await createAdmin({ firstName: 'Coach' });
+      await saveLine(ZoneName.AURA, StaffContactGroup.COACH, coachReferent.id);
+
+      const referer = await userFactory.create({
+        role: UserRoles.REFERER,
+        zone: ZoneName.AURA,
+      });
+      const refererWithRelations = await usersService.findOneWithRelations(
+        referer.id
+      );
+
+      expect(refererWithRelations.staffContact).toBeUndefined();
+    });
+
+    it('logs a missing line as an error, once per process and line', () => {
+      const errorLog = jest
+        .spyOn(Logger.prototype, 'error')
+        .mockImplementation(() => undefined);
+
+      registry.resolve(ZoneName.SUDOUEST, StaffContactGroup.CANDIDATE);
+      registry.resolve(ZoneName.SUDOUEST, StaffContactGroup.CANDIDATE);
+      registry.resolve(ZoneName.SUDOUEST, StaffContactGroup.COACH);
+
+      const missing = errorLog.mock.calls.filter(([message]) =>
+        String(message).includes('missing')
+      );
+      expect(missing).toHaveLength(2);
+      expect(String(missing[0][0])).toContain(
+        `Zone referent ${ZoneName.SUDOUEST} / ${StaffContactGroup.CANDIDATE} missing`
+      );
+      errorLog.mockRestore();
     });
   });
 

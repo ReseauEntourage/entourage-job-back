@@ -12,12 +12,18 @@ import {
   ReportTargetTypes,
 } from 'src/reports/reports.types';
 import { UserRoles } from 'src/users/users.types';
-import { ZoneName } from 'src/utils/types/zones.types';
+import { StaffContactGroup, ZoneName } from 'src/utils/types/zones.types';
 import { CustomTestingModule } from 'tests/custom-testing.module';
 import { DatabaseHelper } from 'tests/database.helper';
 import { QueuesServiceMock } from 'tests/queues/queues.service.mock';
 import { UserFactory } from 'tests/users/user.factory';
 import { LoggedInUser, UsersHelper } from 'tests/users/users.helper';
+import {
+  createZoneReferentLines,
+  getZoneReferentKey,
+  getZoneReferentsHelperDeps,
+  ZoneReferentsHelperDeps,
+} from 'tests/zone-referents/zone-referents.helper';
 
 const COACH_REFERENT_SLACK_EMAIL = 'referent-coachs@entourage.test';
 
@@ -30,6 +36,7 @@ describe('User profiles - Report', () => {
   let usersHelper: UsersHelper;
   let userFactory: UserFactory;
   let queuesService: QueuesService;
+  let zoneReferentsDeps: ZoneReferentsHelperDeps;
   let reportModel: typeof Report;
   let slackService: SlackService;
   let sendMessage: jest.SpyInstance;
@@ -55,6 +62,7 @@ describe('User profiles - Report', () => {
     queuesService = moduleFixture.get(QueuesService);
     reportModel = moduleFixture.get(getModelToken(Report));
     slackService = moduleFixture.get(SlackService);
+    zoneReferentsDeps = getZoneReferentsHelperDeps(moduleFixture);
   });
 
   afterAll(async () => {
@@ -74,6 +82,7 @@ describe('User profiles - Report', () => {
         email === COACH_REFERENT_SLACK_EMAIL ? 'U_COACHES' : null
       );
     await databaseHelper.resetTestDB();
+    await zoneReferentsDeps.registry.reload();
     reporter = await usersHelper.createLoggedInUser({
       role: UserRoles.CANDIDATE,
       zone: ZoneName.IDF,
@@ -82,10 +91,6 @@ describe('User profiles - Report', () => {
       role: UserRoles.COACH,
       zone: ZoneName.AURA,
     });
-  });
-
-  afterEach(() => {
-    delete process.env.STAFF_CONTACT_COACH_SLACK_EMAIL_LYON;
   });
 
   // The Slack blocks of the moderation message, as text
@@ -193,8 +198,13 @@ describe('User profiles - Report', () => {
   });
 
   it('Should alert Slack with the motive, the link to the page of the report and the referent, and send no email', async () => {
-    process.env.STAFF_CONTACT_COACH_SLACK_EMAIL_LYON =
-      COACH_REFERENT_SLACK_EMAIL;
+    await createZoneReferentLines(zoneReferentsDeps, {
+      onlyLines: [getZoneReferentKey(ZoneName.AURA, StaffContactGroup.COACH)],
+      accountEmails: {
+        [getZoneReferentKey(ZoneName.AURA, StaffContactGroup.COACH)]:
+          COACH_REFERENT_SLACK_EMAIL,
+      },
+    });
     const addToWorkQueue = jest.spyOn(queuesService, 'addToWorkQueue');
 
     const response = await report(undefined, {

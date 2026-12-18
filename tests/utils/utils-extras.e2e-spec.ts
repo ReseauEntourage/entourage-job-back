@@ -4,70 +4,23 @@ import { WhatsappCoachByZone } from 'src/utils/constants/whatsapp-groups';
 import { Zones } from 'src/utils/constants/zones';
 import { detectPdftocairoPath } from 'src/utils/misc/pdf-to-cairo';
 import { trimString } from 'src/utils/transforms';
-import { StaffContactGroup, ZoneName } from 'src/utils/types/zones.types';
+import { ZoneName } from 'src/utils/types/zones.types';
 import { convertYesNoToBoolean } from 'src/utils/yesNo';
 
-// The referer group has no legacy configuration: it falls back to the coach one
-const LEGACY_GROUPS = [
-  StaffContactGroup.CANDIDATE,
-  StaffContactGroup.COACH,
-  StaffContactGroup.COMPANY,
-] as const;
-
-describe('zones staff contacts', () => {
-  const envBackup = { ...process.env };
-
-  afterEach(() => {
-    process.env = { ...envBackup };
-  });
-
-  it('describes every zone with its three staff contacts', () => {
+describe('zones', () => {
+  it('describes every zone with its name, its Salesforce branches and its suffix', () => {
     for (const zoneName of Object.values(ZoneName)) {
       const zone = Zones[zoneName];
       expect(zone.name).toBe(zoneName);
       expect(zone.sfLocalBranchNames.length).toBeGreaterThanOrEqual(0);
-      for (const group of LEGACY_GROUPS) {
-        expect(zone.staffContact[group].name).toEqual(expect.any(String));
-      }
+      expect(zone.suffix).toEqual(expect.any(String));
     }
   });
 
-  it('builds the picture URLs from the S3 configuration, read lazily', () => {
-    process.env.AWSS3_URL = 'https://s3.invalid/';
-    process.env.AWSS3_IMAGE_DIRECTORY = 'images/';
-
+  it('no longer carries a hard-coded staff contact', () => {
     for (const zoneName of Object.values(ZoneName)) {
-      for (const group of LEGACY_GROUPS) {
-        expect(Zones[zoneName].staffContact[group].img).toMatch(
-          /^https:\/\/s3\.invalid\/images\/staff-pictures\/.+\.(jpg|png)$/
-        );
-      }
+      expect(Zones[zoneName]).not.toHaveProperty('staffContact');
     }
-
-    delete process.env.AWSS3_URL;
-    delete process.env.AWSS3_IMAGE_DIRECTORY;
-    expect(Zones[ZoneName.IDF].staffContact.coach.img).toBe(
-      'staff-pictures/adele.jpg'
-    );
-  });
-
-  it('reads the emails of each contact from the environment at access time', () => {
-    for (const zoneName of Object.values(ZoneName)) {
-      for (const group of LEGACY_GROUPS) {
-        const contact = Zones[zoneName].staffContact[group];
-        // Every getter must resolve (value or undefined) without throwing
-        expect(() => [
-          contact.email,
-          contact.slackEmail,
-          contact.entourageProEmail,
-        ]).not.toThrow();
-      }
-    }
-
-    process.env.STAFF_CONTACT_COACH_EMAIL_PARIS = 'coach-paris@example.com';
-    expect(Zones[ZoneName.IDF].staffContact.coach.email).toBe(
-      'coach-paris@example.com'
-    );
   });
 });
 
