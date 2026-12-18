@@ -8,11 +8,9 @@ import {
 } from '@nestjs/common';
 import { InjectModel } from '@nestjs/sequelize';
 import Redis from 'ioredis';
-import { Op } from 'sequelize';
 import { REDIS_CLIENT } from 'src/redis/redis.constants';
 import { UserProfile } from 'src/user-profiles/models';
 import { User } from 'src/users/models';
-import { Zones } from 'src/utils/constants/zones';
 import {
   InternalStaffContact,
   StaffContactGroup,
@@ -24,11 +22,7 @@ import {
   ZONE_REFERENTS_CHANGED_CHANNEL,
   ZONE_REFERENTS_RELOAD_INTERVAL_MS,
 } from './zone-referents.constants';
-import {
-  getFallbackGroup,
-  getFallbackStaffContact,
-  setStaffContactResolver,
-} from './zone-referents.resolver';
+import { setStaffContactResolver } from './zone-referents.resolver';
 
 const getKey = (zone: ZoneName, group: StaffContactGroup) => `${zone}|${group}`;
 
@@ -38,20 +32,17 @@ const getKey = (zone: ZoneName, group: StaffContactGroup) => `${zone}|${group}`;
  * startup in the web and worker processes, reloaded on every message of the
  * `zone-referents:changed` Redis channel and every 5 minutes.
  *
- * A line never saved falls back to the legacy configuration of `Zones`
- * (referer → coach), with the account found by its legacy Entourage Pro email.
+ * A line never saved has no contact: `resolve` returns `undefined`, without
+ * substitution, and logs an error once per process and line.
  */
 @Injectable()
 export class ZoneReferentsRegistry implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger(ZoneReferentsRegistry.name);
 
-  private confirmed = new Map<string, InternalStaffContact>();
+  private lines = new Map<string, InternalStaffContact>();
 
-  // Legacy Entourage Pro email (lower case) → account id
-  private fallbackUserIds = new Map<string, string>();
-
-  // Lines whose fallback was already logged by this process
-  private readonly warnedFallbacks = new Set<string>();
+  // Missing lines already logged by this process
+  private readonly reportedMissingLines = new Set<string>();
 
   private subscriber: Redis | null = null;
 
@@ -63,8 +54,6 @@ export class ZoneReferentsRegistry implements OnModuleInit, OnModuleDestroy {
   constructor(
     @InjectModel(ZoneReferent)
     private readonly zoneReferentModel: typeof ZoneReferent,
-    @InjectModel(User)
-    private readonly userModel: typeof User,
     @Inject(REDIS_CLIENT)
     private readonly redisClient: Redis
   ) {}
@@ -147,13 +136,13 @@ export class ZoneReferentsRegistry implements OnModuleInit, OnModuleDestroy {
       ],
     });
 
-    const confirmed = new Map<string, InternalStaffContact>();
+    const lines = new Map<string, InternalStaffContact>();
     rows.forEach((row) => {
       if (!row.user) {
         return;
       }
       const hasPicture = !!row.user.userProfile?.hasPicture;
-      confirmed.set(getKey(row.zone, row.group), {
+      lines.set(getKey(row.zone, row.group), {
         userId: row.user.id,
         name: row.user.firstName,
         img: getReferentImageUrl(row.user.id, hasPicture),
@@ -163,8 +152,7 @@ export class ZoneReferentsRegistry implements OnModuleInit, OnModuleDestroy {
       });
     });
 
-    this.confirmed = confirmed;
-    this.fallbackUserIds = await this.loadFallbackUserIds();
+    this.lines = lines;
   }
 
   private async reloadSafely() {
@@ -175,63 +163,20 @@ export class ZoneReferentsRegistry implements OnModuleInit, OnModuleDestroy {
     }
   }
 
-  private async loadFallbackUserIds() {
-    const emails = new Set<string>();
-    Object.values(Zones).forEach((zone) => {
-      Object.values(zone.staffContact).forEach((contact) => {
-        if (contact.entourageProEmail) {
-          emails.add(contact.entourageProEmail.toLowerCase());
-        }
-      });
-    });
-    if (emails.size === 0) {
-      return new Map<string, string>();
-    }
-    const users = await this.userModel.findAll({
-      attributes: ['id', 'email'],
-      where: { email: { [Op.in]: [...emails] } },
-    });
-    return new Map(users.map((user) => [user.email.toLowerCase(), user.id]));
-  }
-
-  /** Whether the line was saved by an admin. */
-  isConfirmed(zone: ZoneName, group: StaffContactGroup) {
-    return this.confirmed.has(getKey(zone, group));
-  }
-
+  /**
+   * The saved line, or `undefined` (no substitution) with an error logged once
+   * per process and line, so that Datadog can alert the technical team.
+   */
   resolve(
     zone: ZoneName,
     group: StaffContactGroup
   ): InternalStaffContact | undefined {
-    const confirmed = this.confirmed.get(getKey(zone, group));
-    if (confirmed) {
-      return confirmed;
-    }
-    return this.resolveFallback(zone, group);
-  }
-
-  resolveFallback(
-    zone: ZoneName,
-    group: StaffContactGroup
-  ): InternalStaffContact | undefined {
-    const legacyEmail =
-      Zones[zone]?.staffContact[
-        getFallbackGroup(group) as Exclude<
-          StaffContactGroup,
-          StaffContactGroup.REFERER
-        >
-      ]?.entourageProEmail;
-    const userId = legacyEmail
-      ? this.fallbackUserIds.get(legacyEmail.toLowerCase())
-      : undefined;
-
     const key = getKey(zone, group);
-    if (!this.warnedFallbacks.has(key)) {
-      this.warnedFallbacks.add(key);
-      this.logger.warn(
-        `Zone referent ${zone} / ${group} not saved yet: serving the legacy configuration`
-      );
+    const line = this.lines.get(key);
+    if (!line && !this.reportedMissingLines.has(key)) {
+      this.reportedMissingLines.add(key);
+      this.logger.error(`Zone referent ${zone} / ${group} missing`);
     }
-    return getFallbackStaffContact(zone, group, userId);
+    return line;
   }
 }

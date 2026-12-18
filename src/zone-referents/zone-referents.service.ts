@@ -48,7 +48,7 @@ export class ZoneReferentsService {
     private readonly registry: ZoneReferentsRegistry
   ) {}
 
-  /** The 28 lines of the back office page, saved or pending. */
+  /** The 28 lines of the back office page, saved or not. */
   async findAll(): Promise<ZoneReferentLineDto[]> {
     const rows = await this.zoneReferentModel.findAll({
       include: [
@@ -84,7 +84,6 @@ export class ZoneReferentsService {
           return {
             zone,
             group,
-            status: 'confirmed',
             referent: {
               userId: row.user.id,
               firstName: row.user.firstName,
@@ -102,19 +101,11 @@ export class ZoneReferentsService {
             updatedAt: row.updatedAt,
           };
         }
-        const fallback = this.registry.resolveFallback(zone, group);
         return {
           zone,
           group,
-          status: 'pending',
-          referent: {
-            userId: fallback?.userId ?? null,
-            firstName: fallback?.name ?? '',
-            lastName: null,
-            img: fallback?.img ?? '',
-            hasPicture: !!fallback?.hasPicture,
-          },
-          contactEmail: fallback?.email ?? '',
+          referent: null,
+          contactEmail: null,
           updatedBy: null,
           updatedAt: null,
         };
@@ -184,8 +175,8 @@ export class ZoneReferentsService {
 
     this.logger.log(
       `Zone referent ${zone} / ${group} saved by ${updatedById}: ` +
-        `user ${previous?.userId ?? '(fallback)'} → ${referent.id}, ` +
-        `contact ${previous?.contactEmail ?? '(fallback)'} → ${contactEmail}`
+        `user ${previous?.userId ?? '(none)'} → ${referent.id}, ` +
+        `contact ${previous?.contactEmail ?? '(none)'} → ${contactEmail}`
     );
 
     await this.registry.publishChange();

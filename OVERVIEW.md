@@ -112,4 +112,4 @@ mainWorker: pnpm worker:start
 `SLACK_SIGNING_SECRET`, `SLACK_BOT_TOKEN`, `QUEUES_ADMIN_PASSWORD`,
 `DD_API_KEY`, `DD_ENV`, `DD_SERVICE`, `DD_TRACE_ENABLED`, `DD_LOGS_ENABLED`, `DD_TRACE_SAMPLE_RATE`, `DD_SITE`,
 `FRONT_URL`, `HEROKU_APP_NAME`,
-plus regional staff and WhatsApp variables: `STAFF_CONTACT_*_EMAIL_*`, `STAFF_CONTACT_*_SLACK_EMAIL_*`, `WHATSAPP_COACH_URL_*`, `WHATSAPP_CANDIDAT_URL_*` (per zone: Paris, Lyon, Lille, Rennes, Lorient, Sudouest, Hz).
+plus regional WhatsApp variables: `WHATSAPP_COACH_URL_*`, `WHATSAPP_CANDIDAT_URL_*` (per zone: Paris, Lyon, Lille, Rennes, Lorient, Sudouest, Hz).

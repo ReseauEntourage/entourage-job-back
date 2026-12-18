@@ -284,6 +284,20 @@ describe('MailsService (mail templates)', () => {
       }
     );
 
+    it.each(CASES)(
+      '$name is still queued, without reply-to, for a user without staff contact',
+      async ({ call, template }) => {
+        const { mailsService, queuesService } = build();
+        const user = buildUser({ staffContact: undefined });
+
+        await call(mailsService, user);
+
+        const mail = lastMail(queuesService);
+        expect(mail.templateId).toBe(template);
+        expect(mail.replyTo).toBeUndefined();
+      }
+    );
+
     it('tolerates a user without first name where a default is provided', async () => {
       const { mailsService, queuesService } = build();
 
@@ -860,6 +874,23 @@ describe('MailsService (mail templates)', () => {
       expect(mail.variables.loginUrl).toBe(`${FRONT_URL}/login`);
     });
 
+    it('tells the referer without any staff contact in copy', async () => {
+      const { mailsService, queuesService } = build();
+      const candidate = buildUser({
+        referer: buildUser({
+          id: 'ref-1',
+          email: 'ref@example.org',
+          staffContact: undefined,
+        }),
+      } as unknown as Partial<User>);
+
+      await mailsService.sendRefererCandidateHasVerifiedAccountMail(candidate);
+
+      const mail = lastMail(queuesService);
+      expect(mail.toEmail).toEqual({ to: 'ref@example.org', bcc: undefined });
+      expect(mail.replyTo).toBeUndefined();
+    });
+
     it('fails when the candidate has no referer', async () => {
       const { mailsService, queuesService } = build();
 
@@ -868,6 +899,20 @@ describe('MailsService (mail templates)', () => {
           buildUser({ referer: null } as unknown as Partial<User>)
         )
       ).rejects.toThrow(NotFoundException);
+      expect(queuesService.addToWorkQueue).not.toHaveBeenCalled();
+    });
+
+    it('sends no notification of a new referer without any staff contact', async () => {
+      const { mailsService, queuesService } = build();
+
+      await mailsService.sendAdminNewRefererNotificationMail(
+        buildUser({
+          id: 'ref-1',
+          role: UserRoles.REFERER,
+          staffContact: undefined,
+        })
+      );
+
       expect(queuesService.addToWorkQueue).not.toHaveBeenCalled();
     });
 

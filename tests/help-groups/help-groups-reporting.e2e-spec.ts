@@ -19,12 +19,18 @@ import {
 } from 'src/reports/reports.types';
 import { User } from 'src/users/models';
 import { UserRoles } from 'src/users/users.types';
-import { ZoneName } from 'src/utils/types/zones.types';
+import { StaffContactGroup, ZoneName } from 'src/utils/types/zones.types';
 import { CustomTestingModule } from 'tests/custom-testing.module';
 import { DatabaseHelper } from 'tests/database.helper';
 import { QueuesServiceMock } from 'tests/queues/queues.service.mock';
 import { ReportFactory } from 'tests/reports/report.factory';
 import { LoggedInUser, UsersHelper } from 'tests/users/users.helper';
+import {
+  createZoneReferentLines,
+  getZoneReferentKey,
+  getZoneReferentsHelperDeps,
+  ZoneReferentsHelperDeps,
+} from 'tests/zone-referents/zone-referents.helper';
 import { DiscussionFactory } from './discussion.factory';
 import { HelpGroupMembershipFactory } from './help-group-membership.factory';
 import { HelpGroupFactory } from './help-group.factory';
@@ -78,6 +84,7 @@ describe('Help groups - Reporting', () => {
   const sendEvent = jest.fn();
   let sendMessage: jest.SpyInstance;
   let pendingAlerts: Promise<unknown>[];
+  let zoneReferentsDeps: ZoneReferentsHelperDeps;
 
   const route = '/help-groups';
 
@@ -115,6 +122,7 @@ describe('Help groups - Reporting', () => {
     slackService = moduleFixture.get(SlackService);
     queuesService = moduleFixture.get(QueuesService);
     postsService = moduleFixture.get(PostsService);
+    zoneReferentsDeps = getZoneReferentsHelperDeps(moduleFixture);
 
     postModel = moduleFixture.get(getModelToken(Post));
     postReplyModel = moduleFixture.get(getModelToken(PostReply));
@@ -156,12 +164,16 @@ describe('Help groups - Reporting', () => {
             ? 'U_COACHES'
             : null
       );
-    process.env.STAFF_CONTACT_CANDIDATE_SLACK_EMAIL_PARIS =
-      CANDIDATE_REFERENT_SLACK_EMAIL;
-    process.env.STAFF_CONTACT_COACH_SLACK_EMAIL_PARIS =
-      COACH_REFERENT_SLACK_EMAIL;
 
     await databaseHelper.resetTestDB();
+    await createZoneReferentLines(zoneReferentsDeps, {
+      accountEmails: {
+        [getZoneReferentKey(ZoneName.IDF, StaffContactGroup.CANDIDATE)]:
+          CANDIDATE_REFERENT_SLACK_EMAIL,
+        [getZoneReferentKey(ZoneName.IDF, StaffContactGroup.COACH)]:
+          COACH_REFERENT_SLACK_EMAIL,
+      },
+    });
     group = await helpGroupFactory.create();
     author = await createMember();
     member = await createMember();
@@ -180,8 +192,6 @@ describe('Help groups - Reporting', () => {
   afterEach(async () => {
     // The fire and forget alerts of the test end before the next one
     await Promise.allSettled(pendingAlerts);
-    delete process.env.STAFF_CONTACT_CANDIDATE_SLACK_EMAIL_PARIS;
-    delete process.env.STAFF_CONTACT_COACH_SLACK_EMAIL_PARIS;
     delete process.env.HELP_GROUPS_AUTO_HIDE_THRESHOLD;
   });
 
@@ -521,7 +531,7 @@ describe('Help groups - Reporting', () => {
 
     it('Should ignore a referent not found on Slack', async () => {
       disableAutoHide();
-      delete process.env.STAFF_CONTACT_CANDIDATE_SLACK_EMAIL_PARIS;
+      jest.spyOn(slackService, 'getUserIdByEmail').mockResolvedValue(null);
       await reportReply(member);
       await waitFor(() => expect(sendMessage).toHaveBeenCalledTimes(1));
       expect(JSON.stringify(sendMessage.mock.calls[0][1])).toContain(

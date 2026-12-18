@@ -32,7 +32,7 @@ export class MailsService {
     return this.queuesService.addToWorkQueue(Jobs.SEND_MAIL, {
       toEmail: user.email,
       userId: user.id,
-      replyTo: user.staffContact.email,
+      replyTo: user.staffContact?.email,
       templateId: MailjetTemplates.PASSWORD_RESET,
       variables: {
         id: user.id,
@@ -46,7 +46,7 @@ export class MailsService {
   }
 
   async sendNewAccountMail(user: User, token: string) {
-    const staffContactEmail = user.staffContact.email;
+    const staffContactEmail = user.staffContact?.email;
     this.logger.log(
       `Sending new account mail to user with email ${user.email}`
     );
@@ -76,7 +76,7 @@ export class MailsService {
       return this.queuesService.addToWorkQueue(Jobs.SEND_MAIL, {
         toEmail: user.email,
         userId: user.id,
-        replyTo: user.staffContact.email,
+        replyTo: user.staffContact?.email,
         templateId: MailjetTemplates.WELCOME_COACH_COMPANY_ADMIN,
         variables: {
           firstName: user.firstName,
@@ -98,7 +98,7 @@ export class MailsService {
       return this.queuesService.addToWorkQueue(Jobs.SEND_MAIL, {
         toEmail: user.email,
         userId: user.id,
-        replyTo: user.staffContact.email,
+        replyTo: user.staffContact?.email,
         templateId: MailjetTemplates.WELCOME_REFERER,
         variables: {
           id: user.id,
@@ -118,7 +118,7 @@ export class MailsService {
       return this.queuesService.addToWorkQueue(Jobs.SEND_MAIL, {
         toEmail: user.email,
         userId: user.id,
-        replyTo: user.staffContact.email,
+        replyTo: user.staffContact?.email,
         templateId: MailjetTemplates.WELCOME_CANDIDATE_COACH,
         variables: {
           ctaUrl: `${process.env.FRONT_URL}/backoffice/dashboard`,
@@ -143,7 +143,7 @@ export class MailsService {
     return this.queuesService.addToWorkQueue(Jobs.SEND_MAIL, {
       toEmail: user.email,
       userId: user.id,
-      replyTo: user.staffContact.email,
+      replyTo: user.staffContact?.email,
       templateId: MailjetTemplates.USER_EMAIL_VERIFICATION,
       variables: {
         firstName: user.firstName,
@@ -294,7 +294,7 @@ export class MailsService {
     return this.queuesService.addToWorkQueue(Jobs.SEND_MAIL, {
       toEmail: addressee.email,
       userId: addressee.id,
-      replyTo: addressee.staffContact.email,
+      replyTo: addressee.staffContact?.email,
       templateId: MailjetTemplates.MAILER_CONVERSATION_CHECKIN_INVITATION,
       variables: {
         firstName: addressee.firstName,
@@ -326,7 +326,7 @@ export class MailsService {
     return this.queuesService.addToWorkQueue(Jobs.SEND_MAIL, {
       toEmail: addressee.email,
       userId: addressee.id,
-      replyTo: addressee.staffContact.email,
+      replyTo: addressee.staffContact?.email,
       templateId: MailjetTemplates.MAILER_CONVERSATION_CHECKIN_RELANCE,
       variables: {
         firstName: addressee.firstName,
@@ -442,7 +442,7 @@ export class MailsService {
     return this.queuesService.addToWorkQueue(Jobs.SEND_MAIL, {
       toEmail: addressee.email,
       userId: addressee.id,
-      replyTo: addressee.staffContact.email,
+      replyTo: addressee.staffContact?.email,
       templateId: MailjetTemplates.UNVERIFIED_ACCOUNT_RELAUNCH,
       variables: {
         firstName: addressee.firstName,
@@ -475,7 +475,7 @@ export class MailsService {
     return this.queuesService.addToWorkQueue(Jobs.SEND_MAIL, {
       toEmail: addressee.email,
       userId: addressee.id,
-      replyTo: addressee.staffContact.email,
+      replyTo: addressee.staffContact?.email,
       templateId: MailjetTemplates.MAILER_CONVERSATION_CHECKIN_NOTE,
       variables: {
         firstName: addressee.firstName,
@@ -520,7 +520,7 @@ export class MailsService {
       throw new NotFoundException();
     }
 
-    const staffContactEmail = candidate.referer.staffContact.email;
+    const staffContactEmail = candidate.referer.staffContact?.email;
     await this.queuesService.addToWorkQueue(Jobs.SEND_MAIL, {
       toEmail: {
         to: candidate.referer.email,
@@ -542,7 +542,13 @@ export class MailsService {
   }
 
   async sendAdminNewRefererNotificationMail(referer: User) {
-    const staffContactMainEmail = referer.staffContact.email;
+    const staffContactMainEmail = referer.staffContact?.email;
+    if (!staffContactMainEmail) {
+      this.logger.warn(
+        `No staff contact for referer ${referer.id}: admin new referer notification mail not sent`
+      );
+      return;
+    }
     this.logger.log(
       `Sending admin new referer notification mail to staff contact with email ${staffContactMainEmail}`
     );
@@ -755,7 +761,7 @@ export class MailsService {
     return this.queuesService.addToWorkQueue(Jobs.SEND_MAIL, {
       toEmail: user.email,
       userId: user.id,
-      replyTo: user.staffContact.email,
+      replyTo: user.staffContact?.email,
       templateId: MailjetTemplates.WELCOME_SESSION_INVITATION,
       variables: {
         firstName: user.firstName,
@@ -923,7 +929,7 @@ export class MailsService {
     return await this.queuesService.addToWorkQueue(Jobs.SEND_MAIL, {
       toEmail: coach.email,
       userId: coach.id,
-      replyTo: coach.staffContact.email,
+      replyTo: coach.staffContact?.email,
       templateId: MailjetTemplates.MAILER_LINKEDIN_SHARE_PROFILE,
       variables: {
         firstName: coach.firstName,
@@ -944,7 +950,7 @@ export class MailsService {
     return await this.queuesService.addToWorkQueue(Jobs.SEND_MAIL, {
       toEmail: user.email,
       userId: user.id,
-      replyTo: user.staffContact.email,
+      replyTo: user.staffContact?.email,
       templateId: MailjetTemplates.FOLLOW_UP_MUTUALLY_REPLIED_CONVERSATION,
       variables: {
         firstName: user.firstName,
@@ -1113,7 +1119,7 @@ export class MailsService {
     return this.queuesService.addToWorkQueue(Jobs.SEND_MAIL, {
       toEmail: user.email,
       userId: user.id,
-      replyTo: user.staffContact.email,
+      replyTo: user.staffContact?.email,
       templateId: MailjetTemplates.MAILER_CHURN_USERS_FEEDBACK,
       variables: {
         firstName: user.firstName || '',
@@ -1132,7 +1138,7 @@ export class MailsService {
     return this.queuesService.addToWorkQueue(Jobs.SEND_MAIL, {
       toEmail: user.email,
       userId: user.id,
-      replyTo: user.staffContact.email,
+      replyTo: user.staffContact?.email,
       templateId: MailjetTemplates.MAILER_WARN_ACCOUNT_DELETION,
       variables: {
         role: getRoleString(user),
@@ -1148,7 +1154,7 @@ export class MailsService {
     return this.queuesService.addToWorkQueue(Jobs.SEND_MAIL, {
       toEmail: user.email,
       userId: user.id,
-      replyTo: user.staffContact.email,
+      replyTo: user.staffContact?.email,
       templateId: MailjetTemplates.MAILER_INACTIVE_REFERERS,
       variables: {
         firstName: user.firstName || '',
@@ -1173,7 +1179,7 @@ export class MailsService {
     return this.queuesService.addToWorkQueue(Jobs.SEND_MAIL, {
       toEmail: refererUser.email,
       userId: refererUser.id,
-      replyTo: refererUser.staffContact.email,
+      replyTo: refererUser.staffContact?.email,
       templateId: MailjetTemplates.MAILER_INACTIVE_REFERED_CANDIDATE,
       variables: {
         firstName: candidate.candidateFirstName,
@@ -1197,7 +1203,7 @@ export class MailsService {
     return this.queuesService.addToWorkQueue(Jobs.SEND_MAIL, {
       toEmail: user.email,
       userId: user.id,
-      replyTo: user.staffContact.email,
+      replyTo: user.staffContact?.email,
       templateId: MailjetTemplates.MAILER_COMMITTED_USERS_FEEDBACK,
       variables: {
         userId: user.id,
@@ -1222,7 +1228,7 @@ export class MailsService {
     return this.queuesService.addToWorkQueue(Jobs.SEND_MAIL, {
       toEmail: user.email,
       userId: user.id,
-      replyTo: user.staffContact.email,
+      replyTo: user.staffContact?.email,
       subject: getUnansweredConversationsSubject(
         days,
         user.role,
@@ -1249,7 +1255,7 @@ export class MailsService {
     return this.queuesService.addToWorkQueue(Jobs.SEND_MAIL, {
       toEmail: user.email,
       userId: user.id,
-      replyTo: user.staffContact.email,
+      replyTo: user.staffContact?.email,
       subject: 'Une petite pause ?',
       templateId: MailjetTemplates.MAILER_UNAVAILABLE_USER,
       variables: {
@@ -1270,7 +1276,7 @@ export class MailsService {
     return this.queuesService.addToWorkQueue(Jobs.SEND_MAIL, {
       toEmail: adminUser.email,
       userId: adminUser.id,
-      replyTo: adminUser.staffContact.email,
+      replyTo: adminUser.staffContact?.email,
       templateId: MailjetTemplates.MAILER_COMPANY_NO_ALERTS_REMINDER,
       variables: {
         firstName: adminUser.firstName || '',
@@ -1289,7 +1295,7 @@ export class MailsService {
     return this.queuesService.addToWorkQueue(Jobs.SEND_MAIL, {
       toEmail: adminUser.email,
       userId: adminUser.id,
-      replyTo: adminUser.staffContact.email,
+      replyTo: adminUser.staffContact?.email,
       templateId: MailjetTemplates.MAILER_REMIND_COMPANY_INVITATION,
       variables: {
         firstName: adminUser.firstName || '',
@@ -1311,7 +1317,7 @@ export class MailsService {
     return this.queuesService.addToWorkQueue(Jobs.SEND_MAIL, {
       toEmail: adminUser.email,
       userId: adminUser.id,
-      replyTo: adminUser.staffContact.email,
+      replyTo: adminUser.staffContact?.email,
       templateId: MailjetTemplates.MAILER_INACTIVE_COLLABORATORS,
       variables: {
         invitationEmail,
@@ -1331,7 +1337,7 @@ export class MailsService {
     return this.queuesService.addToWorkQueue(Jobs.SEND_MAIL, {
       toEmail: adminUser.email,
       userId: adminUser.id,
-      replyTo: adminUser.staffContact.email,
+      replyTo: adminUser.staffContact?.email,
       templateId: MailjetTemplates.MAILER_NOT_COMPLETED_COMPANY,
       variables: {
         companyName: companyName || '',
@@ -1354,7 +1360,7 @@ export class MailsService {
     return this.queuesService.addToWorkQueue(Jobs.SEND_MAIL, {
       toEmail: adminUser.email,
       userId: adminUser.id,
-      replyTo: adminUser.staffContact.email,
+      replyTo: adminUser.staffContact?.email,
       templateId: MailjetTemplates.MAILER_FOLLOW_COLLAB_COMPANY,
       variables: {
         email: adminUser.email,
