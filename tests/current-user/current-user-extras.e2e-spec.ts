@@ -13,6 +13,11 @@ import { OrganizationFactory } from 'tests/organizations/organization.factory';
 import { QueuesServiceMock } from 'tests/queues/queues.service.mock';
 import { UserFactory } from 'tests/users/user.factory';
 import { LoggedInUser, UsersHelper } from 'tests/users/users.helper';
+import {
+  createZoneReferentLines,
+  getZoneReferentsHelperDeps,
+  ZoneReferentsHelperDeps,
+} from 'tests/zone-referents/zone-referents.helper';
 
 // Complements tests/current-user/current-user.e2e-spec.ts: role matrix on every endpoint and
 // the data-rich cases (referred users, referrer, organization, staff contact).
@@ -23,6 +28,7 @@ describe('CurrentUser - extras', () => {
   let databaseHelper: DatabaseHelper;
   let usersHelper: UsersHelper;
   let userFactory: UserFactory;
+  let zoneReferentsDeps: ZoneReferentsHelperDeps;
   let organizationFactory: OrganizationFactory;
 
   const route = '/current';
@@ -59,6 +65,7 @@ describe('CurrentUser - extras', () => {
     usersHelper = moduleFixture.get(UsersHelper);
     userFactory = moduleFixture.get(UserFactory);
     organizationFactory = moduleFixture.get(OrganizationFactory);
+    zoneReferentsDeps = getZoneReferentsHelperDeps(moduleFixture);
   });
 
   afterAll(async () => {
@@ -69,6 +76,7 @@ describe('CurrentUser - extras', () => {
 
   beforeEach(async () => {
     await databaseHelper.resetTestDB();
+    await createZoneReferentLines(zoneReferentsDeps);
     SalesforceMocks.findContactIdsByEmails.mockReset().mockResolvedValue({});
     SalesforceMocks.findEventParticipationCountByContactIds
       .mockReset()

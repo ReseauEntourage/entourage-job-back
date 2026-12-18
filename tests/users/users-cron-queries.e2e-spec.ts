@@ -734,6 +734,19 @@ describe('UsersService - queries behind the cron tasks', () => {
       expect(message).toContain('profils des candidats');
     });
 
+    it.each([UserRoles.CANDIDATE, UserRoles.COACH])(
+      'sends no welcome message to a %s without staff contact',
+      async (role) => {
+        await expect(
+          usersService.generatePostOnboardingWelcomeMessage({
+            role,
+            firstName: 'Jean',
+            staffContact: undefined,
+          } as never)
+        ).resolves.toBeNull();
+      }
+    );
+
     it.each([
       [
         'a company admin',
