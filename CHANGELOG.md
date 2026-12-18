@@ -1,5 +1,39 @@
 # Changelog
 
+## [3.0.0](https://github.com/ReseauEntourage/entourage-job-back/compare/v2.39.0...v3.0.0) (2026-12-17)
+
+
+### ⚠ BREAKING CHANGES
+
+* **db:** pnpm db:seed no longer creates an admin account; use pnpm db:seed:dev locally.
+
+### Features
+
+* **db:** add a dev seed with 10 candidates and 10 coaches ([ff2c9ca](https://github.com/ReseauEntourage/entourage-job-back/commit/ff2c9caf85b0cf57a609d0f5c6e08576f2cb4137))
+* **db:** add a dev seed with 10 candidates and 10 coaches ([3fb4043](https://github.com/ReseauEntourage/entourage-job-back/commit/3fb404325f45154257dd6340beb2cb858c35a112))
+* **db:** add referers and company admins to the dev seed ([ae25295](https://github.com/ReseauEntourage/entourage-job-back/commit/ae252950591b5f03ac08a6c57be44c2bc3c68936))
+* **db:** use fictional characters in the dev seed ([4440be2](https://github.com/ReseauEntourage/entourage-job-back/commit/4440be249e37bbbc4ffe8e6e0550a1af7687e4ce))
+
+
+### Bug Fixes
+
+* **database:** turn postgres jit off only in the test environments ([317a9ad](https://github.com/ReseauEntourage/entourage-job-back/commit/317a9adedcf39bd5cb9c02e66c3297d4ff92f69c))
+* **db:** create the admin user profile in the dev seed ([afeb07c](https://github.com/ReseauEntourage/entourage-job-back/commit/afeb07cb32ccfce24a595ace3d1f0f05f4515118))
+* **db:** make the dev seed admin account usable ([83463f7](https://github.com/ReseauEntourage/entourage-job-back/commit/83463f7ef329ab5870f485ee1b4b4e73af5a6867))
+* **zone-referents:** return explicit error codes on a refused save ([f0b884a](https://github.com/ReseauEntourage/entourage-job-back/commit/f0b884a214d7d5eb25a7be73f74520d7ae420673))
+* **zone-referents:** start without Redis and handle concurrent saves ([99b8de3](https://github.com/ReseauEntourage/entourage-job-back/commit/99b8de3abbb91d2cadffddbfc4581a5f5a82cee4))
+* **zone-referents:** tell an invalid body apart from an invalid referent ([6f4373e](https://github.com/ReseauEntourage/entourage-job-back/commit/6f4373e339acdfe375ed716172b2cb316b7c9348))
+
+
+### Performance Improvements
+
+* **e2e:** speed up the back e2e suite (EN-9936) ([adbe43e](https://github.com/ReseauEntourage/entourage-job-back/commit/adbe43eca5769d1231245d6e37b998d15f940564))
+
+
+### Code Refactoring
+
+* **db:** move the admin account creation to the dev seed ([d1f89e7](https://github.com/ReseauEntourage/entourage-job-back/commit/d1f89e7236c0c50729f3225ab93b23f9329c6435))
+
 ## [2.39.0](https://github.com/ReseauEntourage/entourage-job-back/compare/v2.38.0...v2.39.0) (2026-12-09)
 
 
