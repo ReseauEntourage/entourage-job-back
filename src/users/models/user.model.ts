@@ -297,7 +297,7 @@ export class User extends HistorizedModel {
       staffContactGroup = StaffContactGroup.REFERER; // Use referer contact for referers
     }
 
-    // Served by the zone referents registry, with the legacy configuration as a fallback
+    // Served by the zone referents registry: undefined when the line is missing
     return resolveStaffContact(zone, staffContactGroup);
   }
 

@@ -163,11 +163,6 @@ export class ZoneReferentsRegistry implements OnModuleInit, OnModuleDestroy {
     }
   }
 
-  /** Whether the line was saved by an admin. */
-  isConfirmed(zone: ZoneName, group: StaffContactGroup) {
-    return this.lines.has(getKey(zone, group));
-  }
-
   /**
    * The saved line, or `undefined` (no substitution) with an error logged once
    * per process and line, so that Datadog can alert the technical team.

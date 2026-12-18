@@ -482,8 +482,8 @@ describe('ZoneReferents', () => {
         contactEmail: 'rennes@entourage-pro.fr',
       });
       expect(
-        registry.isConfirmed(ZoneName.BRETAGNE, StaffContactGroup.COMPANY)
-      ).toBe(false);
+        registry.resolve(ZoneName.BRETAGNE, StaffContactGroup.COMPANY)
+      ).toBeUndefined();
 
       // Published by another process of the API or the worker
       await redisClient.publish(

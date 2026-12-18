@@ -1517,6 +1517,9 @@ export class UsersService {
     // The message is written and sent in the name of the referent: without one
     // (zone referent line missing), there is nothing to send
     if (!user.staffContact) {
+      this.logger.warn(
+        `No staff contact for user ${user.id}: post-onboarding welcome message not generated`
+      );
       return null;
     }
     const isCompanyAdmin = user.company?.companyUser?.isAdmin;
