@@ -1,5 +1,13 @@
 # Changelog
 
+## [3.0.1](https://github.com/ReseauEntourage/entourage-job-back/compare/v3.0.0...v3.0.1) (2026-12-18)
+
+
+### Code Refactoring
+
+* **zone-referents:** address the review of the missing line handling ([4b80dc1](https://github.com/ReseauEntourage/entourage-job-back/commit/4b80dc130fcb463cded226a6f384bb26f9e7273a))
+* **zone-referents:** remove the legacy staff contact fallback ([297d68c](https://github.com/ReseauEntourage/entourage-job-back/commit/297d68cb1580647d04ae2c94c4d80a95f892deb7))
+
 ## [3.0.0](https://github.com/ReseauEntourage/entourage-job-back/compare/v2.39.0...v3.0.0) (2026-12-17)
 
 
