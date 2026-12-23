@@ -78,7 +78,7 @@ services:
   ## ENTOURAGE PRO BACKEND CACHE
   redis:
     container_name: ${CONTAINER_PREFIX:-}redis
-    image: valkey/valkey:9.2.0-alpine
+    image: valkey/valkey:9.2.2-alpine
     restart: always
     ports:
       - '${REDIS_HOST_PORT:-6379}:6379'
